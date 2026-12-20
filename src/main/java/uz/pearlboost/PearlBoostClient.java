@@ -10,7 +10,6 @@ import org.lwjgl.glfw.GLFW;
 
 public class PearlBoostClient implements ClientModInitializer {
     public static KeyBinding keyBoost;    // H - pearl + wind charge (yana bossangiz bekor)
-    public static KeyBinding keyChase;    // Pearl Chase yoqish/o'chirish (tugma berilmagan)
     public static final PearlBoostController CONTROLLER = new PearlBoostController();
 
     @Override
@@ -19,8 +18,6 @@ public class PearlBoostClient implements ClientModInitializer {
         KeyBinding.Category cat = KeyBinding.Category.create(Identifier.of("pearlboost", "main"));
         keyBoost = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.pearlboost.boost", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, cat));
-        keyChase = KeyBindingHelper.registerKeyBinding(
-                new KeyBinding("key.pearlboost.chase", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
         ClientTickEvents.START_CLIENT_TICK.register(CONTROLLER::tick);
     }
 }

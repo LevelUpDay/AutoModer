@@ -14,13 +14,10 @@ public class PearlBoostConfig {
     /** Hotbar'da bo'lmasa inventardan oladi (keyin joyiga qaytaradi). */
     public boolean fromInventory = true;
 
-    /** Pearl Chase: dushman pearl otsa o'zingiz ham o'sha joy yoniga pearl otasiz. */
-    public boolean chase = false;
-    /** Dushman pearl'i shu masofadan uzoqqa tushsa quvmaydi (blok). */
-    public int chaseRange = 40;
-    /** Dushman tushadigan joydan shuncha oldinroqqa (0.1 blok). */
-    public int chaseShortTenths = 20;
-    public boolean ignoreFriends = true;
+    /** Ping'ni avtomatik hisobga olish (client'dagi pearl server'nikidan orqada). */
+    public boolean autoPing = true;
+    /** Qo'shimcha tuzatish (tick): wind charge erta otilsa +, kech otilsa -. */
+    public int latencyOffset = 0;
     public boolean messages = true;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();

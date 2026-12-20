@@ -187,7 +187,7 @@ public final class Modules {
                             () -> Math.floorMod(c.rMode, 3), v -> c.rMode = v),
                     group("Lunge"),
                     bool("Tez almashtirish (cooldown skip)", "1 nayza: cooldown kutilmaydi - har tickda lunge "
-                            + "(hotbar'da bo'sh slot kerak)",
+                            + "(hotbar'da bo'sh slot kerak). Diqqat: bir tickda almashtiradi - \"Odamdek hotbar\" bunga ta'sir qilmaydi, ban xavfi bor",
                             () -> c.fastSwitch, v -> c.fastSwitch = v),
                     bool("2 nayza bilan", "Tez almashtirish yoqilganda: 2-chi Lunge nayza bo'lsa har tickda "
                             + "ikkalasi bilan jab - 2 barobar tez uchish", () -> c.dualSpear, v -> c.dualSpear = v),
@@ -418,7 +418,7 @@ public final class Modules {
                     bool("HUD", "Ekranda joriy holat", () -> c.hud, v -> c.hud = v));
         }));
 
-        l.add(new Module("Pearl Boost", "H: pearl + uni urib yuboradigan wind charge - havoga teleport, keyin mace; Pearl Chase",
+        l.add(new Module("Pearl Boost", "H: pearl + uning yo'liga wind charge - havoga teleport (keyin mace)",
                 Module.Category.COMBAT, () -> PearlBoostConfig.get().enabled, v -> PearlBoostConfig.get().enabled = v, () -> {
             PearlBoostConfig c = PearlBoostConfig.get();
             return List.of(
@@ -426,18 +426,12 @@ public final class Modules {
                             PearlBoostClient.keyBoost),
                     choice("Wind charge qachon", "Pearl eng balandga chiqqanda (eng baland teleport) yoki iloji boricha tez",
                             new String[] {"Eng balandda", "Tez"}, () -> Math.floorMod(c.timing, 2), v -> c.timing = v),
+                    bool("Ping tuzatish", "Ping'ni hisobga oladi (serverda pearl client'dagidan oldinda)", () -> c.autoPing,
+                            v -> c.autoPing = v),
+                    num("Qo'shimcha tuzatish", "Wind charge pearl'dan oldin o'tib ketsa +, orqada qolsa -", -3, 5,
+                            () -> c.latencyOffset, v -> c.latencyOffset = v, v -> (v > 0 ? "+" : "") + v + " tick"),
                     bool("Inventardan olish", "Hotbar'da bo'lmasa inventardan (keyin joyiga qaytaradi)",
                             () -> c.fromInventory, v -> c.fromInventory = v),
-                    group("Pearl Chase"),
-                    key("Pearl Chase tugmasi", "Pearl Chase'ni yoqib-o'chiradi", PearlBoostClient.keyChase),
-                    bool("Pearl Chase", "Dushman pearl otsa o'zingiz ham o'sha joy yoniga pearl otasiz", () -> c.chase,
-                            v -> c.chase = v),
-                    num("Chase masofasi", "Dushman pearl'i shundan uzoqqa tushsa quvmaydi", 8, 80, () -> c.chaseRange,
-                            v -> c.chaseRange = v, v -> v + " blok"),
-                    num("Oldinroq", "Dushman tushadigan joydan shuncha oldinroqqa", 0, 50, () -> c.chaseShortTenths,
-                            v -> c.chaseShortTenths = v, v -> (v / 10.0) + " blok"),
-                    bool("Do'stlarnikini emas", "/tntfriend ro'yxatidagilar", () -> c.ignoreFriends,
-                            v -> c.ignoreFriends = v),
                     bool("Xabarlar", "Action bar xabarlari", () -> c.messages, v -> c.messages = v));
         }));
 
@@ -1073,6 +1067,10 @@ public final class Modules {
                             v -> ac.requireLookAt = v),
                     bool("1 tick swap", "Almashtirish va urish bir tickda (OFF - zarba kuchsiz)", () -> ac.sameTickSwap,
                             v -> ac.sameTickSwap = v),
+                    group("Hotbar"),
+                    bool("Odamdek hotbar (ban'dan himoya)", "Hamma modullar: avval hotbar'dan tanlaydi, keyingi tickda "
+                            + "ishlatadi - slot almashtirish va ishlatish hech qachon bir tickda emas", () -> ac.humanHotbar,
+                            v -> ac.humanHotbar = v),
                     group("Inventar"),
                     bool("Inventarni ochib olish", "Inventardan hotbar'ga olishda E ochilib-yopiladi (serverlar uchun)",
                             () -> ac.openInventory, v -> ac.openInventory = v),
