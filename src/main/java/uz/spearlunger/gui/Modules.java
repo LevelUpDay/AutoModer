@@ -183,11 +183,11 @@ public final class Modules {
                             new String[] {"Avto", "Bosib turish", "Bosib yoqish"},
                             () -> Math.floorMod(c.rMode, 3), v -> c.rMode = v),
                     group("Lunge"),
-                    bool("Tez almashtirish (cooldown skip)", "Har jabdan oldin boshqa slotga chiqib-kirib - "
-                            + "nayzaning o'z cooldown'i umuman kutilmaydi (ba'zi serverlarda ataylab bloklanmagan)",
+                    bool("Tez almashtirish (cooldown skip)", "1 nayza: cooldown kutilmaydi - har tickda lunge "
+                            + "(hotbar'da bo'sh slot kerak)",
                             () -> c.fastSwitch, v -> c.fastSwitch = v),
-                    bool("2 nayza bilan", "Tez almashtirish yoqilganda: 2-chi Lunge nayza bo'lsa ikkisi orasida "
-                            + "almashtiradi - har tickda jab (eng tezi)", () -> c.dualSpear, v -> c.dualSpear = v),
+                    bool("2 nayza bilan", "Tez almashtirish yoqilganda: 2-chi Lunge nayza bo'lsa har tickda "
+                            + "ikkalasi bilan jab - 2 barobar tez uchish", () -> c.dualSpear, v -> c.dualSpear = v),
                     num("Qo'shimcha kechikish", "Cooldown to'lgach yana kutish (Tez almashtirish OFF bo'lsa)", 0, 40,
                             () -> c.extraDelayTicks, v -> c.extraDelayTicks = v, v -> v + " tick"),
                     num("Min ochlik", "Ochlik shundan kam bo'lsa lunge qilmaydi", 0, 20,
