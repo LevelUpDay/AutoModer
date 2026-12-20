@@ -1,5 +1,7 @@
 package uz.spearlunger.gui;
 
+import uz.aimassist.AimAssistClient;
+import uz.aimassist.AimAssistConfig;
 import uz.anchorguard.AnchorGuardClient;
 import uz.anchorguard.AnchorGuardConfig;
 import uz.autobridge.AutoBridgeClient;
@@ -166,6 +168,7 @@ public final class Modules {
         PearlTrackerConfig.save();
         BridgeConfig.save();
         PlayerChaseConfig.save();
+        AimAssistConfig.save();
     }
 
     private static List<Module> build() {
@@ -183,11 +186,11 @@ public final class Modules {
                             new String[] {"Avto", "Bosib turish", "Bosib yoqish"},
                             () -> Math.floorMod(c.rMode, 3), v -> c.rMode = v),
                     group("Lunge"),
-                    bool("Tez almashtirish (cooldown skip)", "Har jabdan oldin boshqa slotga chiqib-kirib - "
-                            + "nayzaning o'z cooldown'i umuman kutilmaydi (ba'zi serverlarda ataylab bloklanmagan)",
+                    bool("Tez almashtirish (cooldown skip)", "1 nayza: cooldown kutilmaydi - har tickda lunge "
+                            + "(hotbar'da bo'sh slot kerak)",
                             () -> c.fastSwitch, v -> c.fastSwitch = v),
-                    bool("2 nayza bilan", "Tez almashtirish yoqilganda: 2-chi Lunge nayza bo'lsa ikkisi orasida "
-                            + "almashtiradi - har tickda jab (eng tezi)", () -> c.dualSpear, v -> c.dualSpear = v),
+                    bool("2 nayza bilan", "Tez almashtirish yoqilganda: 2-chi Lunge nayza bo'lsa har tickda "
+                            + "ikkalasi bilan jab - 2 barobar tez uchish", () -> c.dualSpear, v -> c.dualSpear = v),
                     num("Qo'shimcha kechikish", "Cooldown to'lgach yana kutish (Tez almashtirish OFF bo'lsa)", 0, 40,
                             () -> c.extraDelayTicks, v -> c.extraDelayTicks = v, v -> v + " tick"),
                     num("Min ochlik", "Ochlik shundan kam bo'lsa lunge qilmaydi", 0, 20,
@@ -538,6 +541,63 @@ public final class Modules {
                     group("Boshqa"),
                     bool("Xabarlar", "Damlama tugasa ogohlantiradi", () -> c.messages, v -> c.messages = v),
                     bool("HUD", "Ekranda healing damlamalar soni", () -> c.hud, v -> c.hud = v));
+        }));
+
+        l.add(new Module("Aim Assist", "Pritselni o'yinchi ortidan olib boradi (odamga o'xshab chalg'iydi) va cooldown tugashi bilan o'zi uradi",
+                Module.Category.COMBAT, () -> AimAssistConfig.get().enabled, v -> AimAssistConfig.get().enabled = v, () -> {
+            AimAssistConfig c = AimAssistConfig.get();
+            return List.of(
+                    key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", AimAssistClient.keyToggle),
+                    group("Nishon"),
+                    num("Masofa", "Shu masofadagi nishonlar", 3, 20, () -> c.range, v -> c.range = v, v -> v + " blok"),
+                    num("FOV", "Pritseldan shuncha gradus ichidagilar", 10, 360, () -> c.fov, v -> c.fov = v, v -> v + "°"),
+                    choice("Qayerga", "Nishonning qaysi joyiga", new String[] {"Gavda", "Bosh", "Eng yaqin nuqta"},
+                            () -> Math.floorMod(c.aimPoint, 3), v -> c.aimPoint = v),
+                    bool("O'yinchilar", "O'yinchilarni nishonga olish", () -> c.players, v -> c.players = v),
+                    bool("Moblar", "Dushman moblarni ham", () -> c.mobs, v -> c.mobs = v),
+                    bool("Faqat ko'rinadigan", "Devor orqasidagilarni olmaydi", () -> c.visibleOnly, v -> c.visibleOnly = v),
+                    bool("Nishonda qolish", "Tanlangan nishondan boshqasiga sakramaydi", () -> c.stickyTarget,
+                            v -> c.stickyTarget = v),
+                    bool("Do'stlarga emas", "/tntfriend ro'yxatidagilar", () -> c.ignoreFriends, v -> c.ignoreFriends = v),
+                    bool("Faqat bosib turganda", "Faqat chap tugma bosilganda tortadi", () -> c.onlyWhileClicking,
+                            v -> c.onlyWhileClicking = v),
+                    bool("Faqat qurol bilan", "Qo'lda qilich/bolta/mace/nayza bo'lsa ishlaydi", () -> c.weaponOnly,
+                            v -> c.weaponOnly = v),
+                    group("Burilish"),
+                    num("Kuch", "Har tickda qolgan burchakning necha % iga tortadi", 5, 100, () -> c.strength,
+                            v -> c.strength = v, v -> v + "%"),
+                    num("Max tezlik", "Bir tickda eng ko'pi", 1, 90, () -> c.maxSpeed, v -> c.maxSpeed = v, v -> v + "°"),
+                    bool("Vertikal ham", "Yuqori-pastga ham tortadi", () -> c.vertical, v -> c.vertical = v),
+                    group("Anti-cheat"),
+                    num("Chalg'ish ehtimoli", "Har soniyada nishondan chetga qochib qaytish ehtimoli", 0, 100,
+                            () -> c.distractChance, v -> c.distractChance = v, v -> v == 0 ? "o'chiq" : v + "%"),
+                    num("Chalg'ish burchagi", "Chalg'iganda necha gradus chetga ketadi", 1, 45, () -> c.distractAngle,
+                            v -> c.distractAngle = v, v -> v + "°"),
+                    num("Chalg'ish davomi", "Eng ko'pi necha tick", 3, 40, () -> c.distractTicks,
+                            v -> c.distractTicks = v, v -> v + " tick"),
+                    num("Titrash", "Mayda qo'l titrashi", 0, 30, () -> c.shake, v -> c.shake = v,
+                            v -> v == 0 ? "o'chiq" : String.format("%.1f°", v / 10f)),
+                    num("Tezlik tasodifi", "Burilish tezligi har tick ±%", 0, 80, () -> c.speedRandom,
+                            v -> c.speedRandom = v, v -> v + "%"),
+                    bool("Suzuvchi nuqta", "Nishon nuqtasi hitbox ichida asta suzib yuradi", () -> c.wanderPoint,
+                            v -> c.wanderPoint = v),
+                    num("Reaksiya", "Yangi nishonga o'tishda kechikish (eng ko'pi)", 0, 20, () -> c.reactionTicks,
+                            v -> c.reactionTicks = v, v -> v + " tick"),
+                    bool("GCD fix", "Burilishni sichqoncha qadamiga moslaydi", () -> c.gcdFix, v -> c.gcdFix = v),
+                    group("O'zi urish"),
+                    bool("O'zi ursin", "Cooldown tugashi bilan pritsel nishonda bo'lsa uradi", () -> c.autoAttack,
+                            v -> c.autoAttack = v),
+                    num("Cooldown", "Necha % to'lganda uradi", 50, 100, () -> c.attackCharge,
+                            v -> c.attackCharge = v, v -> v + "%"),
+                    num("Tasodifiy kechikish", "Cooldown to'lgach 0..N tick kutadi", 0, 10, () -> c.attackRandomDelay,
+                            v -> c.attackRandomDelay = v, v -> v + " tick"),
+                    bool("Chalg'iganda urmasin", "Chalg'ish paytida zarba bermaydi", () -> c.noHitWhileDistracted,
+                            v -> c.noHitWhileDistracted = v),
+                    bool("Jump (sakrab urish)", "Cooldown tugay deganda sakraydi va tushayotganda uradi (crit)",
+                            () -> c.jumpCrit, v -> c.jumpCrit = v),
+                    num("Crit kutish", "Tushishni shuncha tick kutadi, keyin baribir uradi", 4, 30, () -> c.critWaitTicks,
+                            v -> c.critWaitTicks = v, v -> v + " tick"),
+                    bool("HUD", "Ekranda nishon va holat", () -> c.hud, v -> c.hud = v));
         }));
 
         l.add(new Module("Bow Aim", "Kamon/arbalet/trident bilan pritselga eng yaqin nishonni o'zi oladi",

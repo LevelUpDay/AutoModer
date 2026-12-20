@@ -63,14 +63,13 @@ public class Config {
     /** Ekranda lunge holati (cooldown, ochlik). */
     public boolean hud = true;
     /**
-     * Cooldown'ni "tez almashtirish" trikisi bilan chetlab o'tish: qo'ldagi narsa almashganda cooldown
-     * player tick'ida nolga tushadi, lekin undan OLDIN (shu tickda) urilsa eski (to'lgan) cooldown hisoblanadi -
-     * shuning uchun har jabdan oldin boshqa slotga chiqib-kirib, nayzaning o'z cooldown'ini umuman kutmaymiz.
-     * Ba'zi serverlar bu "swap" trikini ataylab bloklamaydi.
+     * Cooldown skip: server STAB'da hujum tezligini OLDINGI tickda qo'lda bo'lgan narsadan oladi (atribut faqat
+     * player tick'ida yangilanadi). Har tick bo'sh slotdan nayzaga o'tib jab qilamiz va shu zahoti bo'sh slotga
+     * qaytamiz - bo'sh qo'l tezligi (5 tick) + server'ning 5 tick "grace"i = har doim o'tadi. 1 nayza = har tickda lunge.
+     * Hotbar'da bo'sh slot (yoki qurol bo'lmagan narsa) bo'lishi kerak.
      */
     public boolean fastSwitch = false;
-    /** fastSwitch: hotbar'da 2-chi Lunge nayza bo'lsa, dummy slotga chiqib-kirish o'rniga ikkisi orasida
-     * almashtiradi - har tickda bittasi bilan jab (umuman kutilmaydi, 1 nayzaga qaraganda tezroq). */
+    /** fastSwitch: hotbar'da 2-chi Lunge nayza bo'lsa har tickda IKKALASI bilan jab - 2 barobar tez uchish. */
     public boolean dualSpear = false;
 
     /** X uchun qidiruv: gorizontal masofa (blok). */

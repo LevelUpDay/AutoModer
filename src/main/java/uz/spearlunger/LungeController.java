@@ -3,10 +3,12 @@ package uz.spearlunger;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.AttributeModifiersComponent;
 import net.minecraft.component.type.FoodComponent;
 import net.minecraft.component.type.PiercingWeaponComponent;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
@@ -216,26 +218,66 @@ public class LungeController {
     }
 
     /**
-     * Har jabdan oldin boshqa slotga chiqib-kirib (yoki ikkinchi nayzaga almashtirib) "slot almashdi" holatini
-     * qayta-qayta hosil qilamiz - shu orqali nayzaning o'z cooldown'i umuman kutilmaydi (yuqoridagi izohga qarang).
-     * dualSpear: 2-chi Lunge nayza topilsa ikkisi orasida almashtiramiz - har tickda real jab (eng tezi);
-     * aks holda bitta tick bo'sh slotga chiqib, keyingi tickda qaytib uramiz (har 2 tickda bir jab).
+     * Cooldown skip (1.21.11 vanilla kodidan):
+     *  - server STAB paketida faqat {@code isBelowMinimumAttackCharge(stack, 5)} ni tekshiradi:
+     *    (ticksSinceLastAttack + 5) / attackCooldownTicks >= 1.0;
+     *  - attackCooldownTicks qo'ldagi narsaning ATTACK_SPEED atributidan olinadi, atribut esa faqat player
+     *    TICK'ida yangilanadi - paket kelgan paytda u OLDINGI tickda qo'lda bo'lgan narsaniki bo'ladi;
+     *  - bo'sh qo'l / oddiy blok: attack speed 4 => 5 tick, ya'ni (0 + 5) / 5 = 1.0 - har doim o'tadi.
+     * Shuning uchun har tick: [nayzaga o'tish][STAB] ... [bo'sh (tez) slotga qaytish] paketlarini ketma-ket
+     * yuboramiz - server player tick'ida qo'lda yana bo'sh slot turadi va atribut "tez" bo'lib qoladi.
+     * Natija: 1 nayza = har tickda 1 lunge; 2 nayza = har tickda 2 lunge (ikki barobar tez uchish).
      */
     private void fastSwitchLunge(MinecraftClient client, ClientPlayerEntity player, int spear) {
-        int sel = player.getInventory().getSelectedSlot();
         int second = Config.get().dualSpear ? findSecondLungeSpear(player, spear) : -1;
-        if (second >= 0) {
-            int target = sel == spear ? second : spear;
-            select(player, target);
-            attackNow(client, player, false);
-            return;
+        int rest = restSlot(player, spear, second);
+        boolean any = stabFast(client, player, spear);
+        if (second >= 0) any |= stabFast(client, player, second);
+        select(player, rest);
+        if (!any && slowsAttack(player.getInventory().getStack(rest))) {
+            warnOnce(player, "§eLunge: hotbar'da bo'sh slot (yoki oddiy blok) kerak - cooldown skip uchun.");
         }
-        if (sel == spear) {
-            select(player, dummySlot(player, spear));
-            return;   // shu tick faqat chiqamiz - keyingi tickda qaytib uramiz
+    }
+
+    /** Nayzaga o'tib (server tekshiruvini client'da takrorlab) jab qiladi. */
+    private boolean stabFast(MinecraftClient client, ClientPlayerEntity player, int slot) {
+        select(player, slot);
+        ItemStack stack = player.getMainHandStack();
+        PiercingWeaponComponent piercing = stack.get(DataComponentTypes.PIERCING_WEAPON);
+        if (piercing == null) return false;
+        String block = blockedReason(player, stack);
+        if (block != null) {
+            warnOnce(player, block);
+            return false;
         }
-        select(player, spear);
-        attackNow(client, player, false);
+        // client atributi ham hali yangilanmagan - server bilan bir xil natija beradi
+        if (player.isBelowMinimumAttackCharge(stack, 5)) return false;
+        if (client.interactionManager.isFlyingLocked()) return false;
+        lastWarn = null;
+        client.interactionManager.attackWithPiercingWeapon(piercing);
+        player.swingHand(Hand.MAIN_HAND);
+        lunges++;
+        sinceReady = 0;
+        return true;
+    }
+
+    /** Hujum tezligini pasaytirmaydigan slot: avval bo'sh, keyin ATTACK_SPEED modifikatori yo'q narsa. */
+    private static int restSlot(ClientPlayerEntity p, int a, int b) {
+        int sel = p.getInventory().getSelectedSlot();
+        if (sel != a && sel != b && !slowsAttack(p.getInventory().getStack(sel))) return sel;
+        for (int i = 0; i < 9; i++) if (i != a && i != b && p.getInventory().getStack(i).isEmpty()) return i;
+        for (int i = 0; i < 9; i++) if (i != a && i != b && !slowsAttack(p.getInventory().getStack(i))) return i;
+        for (int i = 8; i >= 0; i--) if (i != a && i != b) return i;
+        return a;
+    }
+
+    private static boolean slowsAttack(ItemStack s) {
+        if (s.isEmpty()) return false;
+        AttributeModifiersComponent mods = s.getOrDefault(DataComponentTypes.ATTRIBUTE_MODIFIERS, AttributeModifiersComponent.DEFAULT);
+        for (AttributeModifiersComponent.Entry e : mods.modifiers()) {
+            if (e.attribute().equals(EntityAttributes.ATTACK_SPEED)) return true;
+        }
+        return false;
     }
 
     private int findSecondLungeSpear(ClientPlayerEntity p, int exclude) {
@@ -251,11 +293,6 @@ public class LungeController {
             }
         }
         return best;
-    }
-
-    private static int dummySlot(ClientPlayerEntity p, int exclude) {
-        for (int i = 0; i < 9; i++) if (i != exclude && p.getInventory().getStack(i).isEmpty()) return i;
-        return exclude == 8 ? 7 : 8;
     }
 
     // ------------------------------------------------------------ avto-ovqat
