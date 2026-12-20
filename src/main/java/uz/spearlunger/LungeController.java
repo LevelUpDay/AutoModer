@@ -206,7 +206,8 @@ public class LungeController {
      */
     private void swapAndLunge(MinecraftClient client, ClientPlayerEntity player, int spear) {
         if (Config.get().fastSwitch) {
-            fastSwitchLunge(client, player, spear);
+            // cooldown skip aynan "bir tickda almashtirish"ga asoslangan - foydalanuvchi ataylab yoqqan
+            PacketGate.bypass(() -> fastSwitchLunge(client, player, spear));
             return;
         }
         if (player.getInventory().getSelectedSlot() != spear) {

@@ -30,6 +30,8 @@ public class SpearLungerClient implements ClientModInitializer {
                 new KeyBinding("key.spearlunger.settings", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_O, cat));
         keyToggle = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.spearlunger.toggle", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
+        // birinchi bo'lib: oldingi tickda surilgan paketlarni yuboradi (boshqa modullardan oldin)
+        ClientTickEvents.START_CLIENT_TICK.register(PacketGate::tick);
         ClientTickEvents.START_CLIENT_TICK.register(CONTROLLER::tick);
         ClientTickEvents.END_CLIENT_TICK.register(InvHelper::tick);
         HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS,

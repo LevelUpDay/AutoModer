@@ -16,7 +16,9 @@
     "BlindnessFogMixin",
     "DarknessFogMixin",
     "WeatherMixin",
-    "ParticleManagerMixin"
+    "ParticleManagerMixin",
+    "PacketGateMixin",
+    "SelectedSlotSyncMixin"
   ],
   "injectors": {
     "defaultRequire": 1

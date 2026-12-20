@@ -39,6 +39,11 @@ public class Config {
         public int invShowTicks = 4;
         /** Inventardan olingan narsa ishlatilgach eski joyiga qaytariladi (hotbar'da o'zi qolmaydi). */
         public boolean returnItems = true;
+        /**
+         * Odamdek hotbar: slot almashtirish va ishlatish hech qachon bir tickda serverga ketmaydi (PacketGate) -
+         * "silent swap" uchun ban'dan himoya. Barcha modullarga ta'sir qiladi.
+         */
+        public boolean humanHotbar = true;
     }
 
     /**
