@@ -29,6 +29,11 @@ public final class InvHelper {
         click(c, p, slot, 0, SlotActionType.QUICK_MOVE);
     }
 
+    /** Ctrl+Q dagidek: slotdagi butun to'plamni yerga tashlash. */
+    public static void drop(MinecraftClient c, ClientPlayerEntity p, int slot) {
+        click(c, p, slot, 1, SlotActionType.THROW);
+    }
+
     /** Modullar oxirgi marta shu slotga (0-8 hotbar, 40 chap qo'l) qachon tekkan (o'yinchi yoshi) - Auto Refill uchun. */
     private static final int[] touched = new int[41];
 

@@ -59,6 +59,15 @@ import uz.spearlunger.SpearLungerClient;
 import java.util.ArrayList;
 import uz.autorefill.AutoRefillClient;
 import uz.autorefill.RefillConfig;
+import uz.armorhud.ArmorHudClient;
+import uz.armorhud.ArmorHudConfig;
+import uz.autodrop.AutoDropClient;
+import uz.autodrop.DropConfig;
+import uz.waypoints.WaypointsClient;
+import uz.waypoints.WaypointsConfig;
+import uz.waypoints.WaypointsScreen;
+import uz.zoom.ZoomClient;
+import uz.zoom.ZoomConfig;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -107,10 +116,12 @@ public final class Modules {
     private static final Map<String, List<String>> PRESETS = new LinkedHashMap<>();
 
     static {
-        PRESETS.put("BedWars", List.of("Fast Place", "Auto Refill", "Auto Clutch", "Quick Click", "Chest Stealer", "Nametags+", "Pearl Tracker", "NoRender"));
-        PRESETS.put("Crystal PvP", List.of("Auto CPVP", "Auto Totem", "Auto Refill", "Nametags+", "Pearl Tracker", "NoRender"));
+        PRESETS.put("BedWars", List.of("Fast Place", "Auto Refill", "Auto Clutch", "Quick Click", "Chest Stealer", "Nametags+", "Pearl Tracker", "NoRender",
+                "Zoom", "Armor HUD", "Waypoints"));
+        PRESETS.put("Crystal PvP", List.of("Auto CPVP", "Auto Totem", "Auto Refill", "Nametags+", "Pearl Tracker", "NoRender",
+                "Zoom", "Armor HUD", "Waypoints"));
         PRESETS.put("SMP", List.of("Spear Lunger", "Auto Totem", "Auto Mace", "Auto Elytra", "Auto Clutch", "Auto Cobweb", "Auto Refill",
-                "Quick Click", "Nametags+", "Pearl Tracker", "NoRender"));
+                "Quick Click", "Nametags+", "Pearl Tracker", "NoRender", "Zoom", "Armor HUD", "Waypoints"));
     }
 
     /** Bir marta qo'shiladi; hozirgi profil o'zgarmaydi. O'chirilgan/o'zgartirilganlari qaytib kelmaydi. */
@@ -168,7 +179,10 @@ public final class Modules {
         Map<String, Boolean> data = c.profiles.computeIfAbsent(name, k -> new LinkedHashMap<>());
         for (Module mod : all()) {
             if (!mod.toggleable()) continue;
-            mod.applyEnabled(data.getOrDefault(mod.name, false));
+            Boolean on = data.get(mod.name);
+            // yangilanishda qo'shilgan modul eski profilda yozilmagan - hozirgi holida qoladi
+            if (on == null && !data.isEmpty()) continue;
+            mod.applyEnabled(on != null && on);
         }
         saveAll();
     }
@@ -220,6 +234,10 @@ public final class Modules {
         VaultConfig.save();
         QuickClickConfig.save();
         RefillConfig.save();
+        DropConfig.save();
+        ZoomConfig.save();
+        ArmorHudConfig.save();
+        WaypointsConfig.save();
     }
 
     private static List<Module> build() {
@@ -509,6 +527,22 @@ public final class Modules {
                             v -> v + Lang.t(" tick")),
                     items("To'ldirilmaydi", "Shu narsalarga tegmaydi", c.off),
                     bool("Xabarlar", "Nima to'ldirilganini yozadi", () -> c.messages, v -> c.messages = v));
+        }));
+
+        l.add(new Module("Auto Drop", "Ro'yxatdagi keraksiz narsalarni inventardan o'zi tashlab turadi",
+                Module.Category.PVP, () -> DropConfig.get().enabled, v -> DropConfig.get().enabled = v, () -> {
+            DropConfig c = DropConfig.get();
+            return List.of(
+                    key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi", AutoDropClient.keyToggle),
+                    items("Tashlanadi", "Qaysi narsalar keraksiz - faqat shular tashlanadi", c.items),
+                    bool("Faqat inventar to'lganda", "Bo'sh joy bor ekan tegmaydi", () -> c.whenFull, v -> c.whenFull = v),
+                    num("Qoldirish", "Har turdan shuncha to'plam qoladi", 0, 10, () -> c.keep, v -> c.keep = v),
+                    bool("Hotbar'dan ham", "O'chiq bo'lsa hotbar'dagi narsalar qoladi", () -> c.hotbar, v -> c.hotbar = v),
+                    bool("Qimmatlisini saqlash", "Sehrlangan, nomlangan va ichida narsasi bor shulker tashlanmaydi", () -> c.protect, v -> c.protect = v),
+                    bool("Dushman yaqinida kutish", "12 blok ichida o'yinchi bo'lsa inventarni ochmaydi", () -> c.calm, v -> c.calm = v),
+                    num("Bosishlar orasida", "Kattaroq - sekinroq, lekin xavfsizroq", 1, 15, () -> c.delay, v -> c.delay = v, v -> v + Lang.t(" tick")),
+                    num("Tekshirish oralig'i", "Tashlab bo'lgach shuncha kutadi", 1, 60, () -> c.pause, v -> c.pause = v, v -> v + Lang.t(" sek")),
+                    bool("Xabarlar", "Nechta narsa tashlanganini yozadi", () -> c.messages, v -> c.messages = v));
         }));
 
         l.add(new Module("Pearl Boost", "H: pearl + uning yo'liga wind charge - havoga teleport (keyin mace)",
@@ -1074,6 +1108,50 @@ public final class Modules {
                     action("Tavsiya etilgan", "Hamma bandni PvP uchun qulay holatga qaytaradi", c::recommended),
                     action("Hammasini olib tashlash", "Yuqoridagi hamma narsa ko'rinmaydi", () -> c.setAll(true)),
                     action("Hammasi o'yindagidek", "Hech narsa olib tashlanmaydi", () -> c.setAll(false)));
+        }));
+
+        l.add(new Module("Armor HUD", "Ekran burchagida 4 ta slot: kiygan zirhingiz va necha foiz qolgani",
+                Module.Category.RENDER, () -> ArmorHudConfig.get().enabled, v -> ArmorHudConfig.get().enabled = v, () -> {
+            ArmorHudConfig c = ArmorHudConfig.get();
+            return List.of(
+                    key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi", ArmorHudClient.keyToggle),
+                    choice("Joylashuvi", "Ekranning qaysi burchagida", ArmorHudConfig.POSITIONS, () -> c.position, v -> c.position = v),
+                    bool("Tik ustun", "Yonma-yon emas, ustma-ust", () -> c.vertical, v -> c.vertical = v),
+                    num("O'lchami", "Slotlar kattaligi", 50, 300, () -> c.scale, v -> c.scale = v, v -> v + "%"),
+                    bool("Foizi", "Har slot tepasida necha foiz qolgani", () -> c.percent, v -> c.percent = v),
+                    num("Ogohlantirish", "Shundan kam qolsa slot qizarib yonadi va xabar chiqadi (0 - yo'q)", 0, 50, () -> c.warnAt, v -> c.warnAt = v,
+                            v -> v == 0 ? Lang.t("yo'q") : v + "%"),
+                    bool("Ogohlantirish ovozi", "Xabar bilan birga ovoz", () -> c.sound, v -> c.sound = v));
+        }));
+
+        l.add(new Module("Waypoints", "Saqlangan joylar ekranda nomi va masofasi bilan ko'rinadi; o'lgan joyingizni o'zi belgilaydi",
+                Module.Category.RENDER, () -> WaypointsConfig.get().enabled, v -> WaypointsConfig.get().enabled = v, () -> {
+            WaypointsConfig c = WaypointsConfig.get();
+            return List.of(
+                    action("Joylar ro'yxati", "Qo'shish, tahrirlash, yashirish, o'chirish", () -> {
+                        MinecraftClient mc = MinecraftClient.getInstance();
+                        if (mc.player != null) openScreen(new WaypointsScreen(mc.currentScreen));
+                    }),
+                    key("Joy qo'shish", "Turgan joyingizni saqlaydi (nomini so'raydi)", WaypointsClient.keyAdd),
+                    key("Ro'yxatni ochish", "Saqlangan joylar oynasi", WaypointsClient.keyList),
+                    bool("O'lgan joy", "O'lsangiz o'sha joy belgilanadi (oxirgisi)", () -> c.death, v -> c.death = v),
+                    bool("Borgach o'chirish", "O'lgan joyga yetib borganda belgisi yo'qoladi", () -> c.deathClear, v -> c.deathClear = v),
+                    bool("Nether hisobi", "Boshqa o'lchamdagi joyni 8 ga bo'lib/ko'paytirib ko'rsatadi", () -> c.nether, v -> c.nether = v),
+                    num("Eng uzoq masofa", "Shundan uzoqdagisi ko'rinmaydi (0 - chegarasiz)", 0, 5000, () -> c.maxDistance, v -> c.maxDistance = v,
+                            v -> v == 0 ? Lang.t("chegarasiz") : v + Lang.t(" blok")),
+                    num("O'lchami", "Belgi va yozuv kattaligi", 50, 300, () -> c.scale, v -> c.scale = v, v -> v + "%"));
+        }));
+
+        l.add(new Module("Zoom", "Tugma bosib turilganda yaqinlashtiradi, g'ildirak bilan kuchi o'zgaradi",
+                Module.Category.RENDER, () -> ZoomConfig.get().enabled, v -> ZoomConfig.get().enabled = v, () -> {
+            ZoomConfig c = ZoomConfig.get();
+            return List.of(
+                    key("Zoom tugmasi", "Bosib turing - yaqinlashtiradi", ZoomClient.keyZoom),
+                    num("Kuchi", "Necha marta yaqinlashtiradi", 15, 100, () -> c.zoomTenths, v -> c.zoomTenths = v, v -> v / 10.0 + "x"),
+                    bool("G'ildirak bilan", "Zoom paytida g'ildirak kuchini o'zgartiradi (slot almashmaydi)", () -> c.scroll, v -> c.scroll = v),
+                    bool("Silliq", "Sekin-asta yaqinlashadi", () -> c.smooth, v -> c.smooth = v),
+                    bool("Sekin sichqoncha", "Yaqinlashtirganda sichqoncha ham sekinlashadi", () -> c.slowMouse, v -> c.slowMouse = v),
+                    bool("Bosib yoqish", "Bosib turish shart emas: bossangiz yonadi, yana bossangiz o'chadi", () -> c.toggle, v -> c.toggle = v));
         }));
 
         l.add(new Module("Pearl Tracker", "Pearl qayerga tushishini ajratadi - o'zingizniki va dushmanniki 2 xil rangda",
