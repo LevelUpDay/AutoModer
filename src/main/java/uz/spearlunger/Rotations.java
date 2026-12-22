@@ -48,7 +48,7 @@ public final class Rotations {
         float dp = pitch - p.getPitch();
         if (ac.smoothRotation) {
             int jitter = ac.turnJitter > 0 ? RNG.nextInt(ac.turnJitter * 2 + 1) - ac.turnJitter : 0;
-            float max = Math.max(1, Math.min(maxTurn, ac.maxTurnPerTick) + jitter);
+            float max = Math.max(1, Math.min(Math.min(maxTurn, ac.maxTurnPerTick) + jitter, SmoothLook.limit));
             float len = (float) Math.sqrt(dy * dy + dp * dp);
             if (len > max) {
                 // ikkala o'q bir vaqtda yetib kelishi uchun proporsional kamaytiramiz
@@ -56,6 +56,9 @@ public final class Rotations {
                 dp *= max / len;
             }
         }
+        float part = SmoothLook.allowed(p, dy, dp);
+        dy *= part;
+        dp *= part;
         if (ac.gcdFix) {
             float g = gcd();
             dy = Math.round(dy / g) * g;

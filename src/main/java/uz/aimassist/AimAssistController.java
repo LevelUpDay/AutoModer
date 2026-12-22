@@ -224,6 +224,11 @@ public class AimAssistController {
         float g = gcd();
         float dy = (int) ((turnYaw * progress - doneYaw) / g) * g;
         float dp = (int) ((turnPitch * progress - donePitch) / g) * g;
+        float part = uz.spearlunger.SmoothLook.allowed(p, dy, dp);
+        if (part < 1) {
+            dy = (int) (dy * part / g) * g;
+            dp = (int) (dp * part / g) * g;
+        }
         if (dy == 0 && dp == 0) return;
         float before = p.getPitch();
         p.changeLookDirection(dy / 0.15, dp / 0.15);   // vanilla sichqoncha yo'li (kamera silliq)

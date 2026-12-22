@@ -79,8 +79,17 @@ public final class KeyCombo {
 
     // ------------------------------------------------------------ KeyBindingMixin
     public static void track(InputUtil.Key key, boolean pressed) {
+        if (pressed) pressedAt.put(key, System.nanoTime());
         if (pressed) repeat = !held.add(key);
         else held.remove(key);
+    }
+
+    private static final Map<InputUtil.Key, Long> pressedAt = new java.util.HashMap<>();
+
+    /** Shu bog'lashning tugmasi oxirgi ms ichida bosilganmi (bir tickdan qisqa bosish ham hisob). */
+    public static boolean pressedWithin(KeyBinding kb, int ms) {
+        Long at = pressedAt.get(InputUtil.fromTranslationKey(kb.getBoundKeyTranslationKey()));
+        return at != null && System.nanoTime() - at < ms * 1_000_000L;
     }
 
     public static void forgetHeld() { held.clear(); }

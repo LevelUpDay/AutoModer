@@ -59,6 +59,9 @@ public class LibrarianController {
     }
     /** Villager shu joydagi lecternni kamida bir marta olgan. */
     private boolean worked = false;
+    /** Villager kamida bir marta olgan joy - iloji boricha doim shu yerga. */
+    private BlockPos good = null;
+    private int bump = 0, detour = 0, detourSide = 1;
     /** Villager olmagan joylar. */
     private final java.util.Set<BlockPos> bad = new java.util.HashSet<>();
 
@@ -88,6 +91,8 @@ public class LibrarianController {
             tries = replaced = 0;
             worked = false;
             bad.clear();
+            good = null;
+            bump = detour = 0;
             last = "";
             home = p.getEntityPos();
             villager = null;
@@ -151,8 +156,28 @@ public class LibrarianController {
         if (goal.subtract(p.getEntityPos()).horizontalLength() < near) return true;
         if (!LibrarianConfig.get().walk) return true;
         walking = true;
-        Steer.press(c, Rotations.yawTo(p.getEntityPos(), goal), false, p.horizontalCollision && p.isOnGround(), false);
+        float yaw = Rotations.yawTo(p.getEntityPos(), goal);
+        // panjara ustiga sakrab chiqib ketmaymiz: to'siqqa tiralsa yonlab aylanib o'tadi
+        bump = p.horizontalCollision ? bump + 1 : 0;
+        if (bump > 8 && detour == 0) {
+            detour = 16;
+            detourSide = -detourSide;
+            bump = 0;
+        }
+        if (detour > 0) {
+            detour--;
+            yaw += 80 * detourSide;
+        }
+        boolean step = p.horizontalCollision && p.isOnGround() && !fenceAhead(c.world, p, yaw);
+        Steer.press(c, yaw, false, step, false);
         return false;
+    }
+
+    /** Oldinda bir blokdan baland to'siq (panjara, devor) bormi - unga sakrash foydasiz. */
+    private static boolean fenceAhead(ClientWorld w, ClientPlayerEntity p, float yaw) {
+        BlockPos b = BlockPos.ofFloored(p.getEntityPos().add(Vec3d.fromPolar(0, yaw).multiply(0.6)).add(0, 0.2, 0));
+        var shape = w.getBlockState(b).getCollisionShape(w, b);
+        return !shape.isEmpty() && shape.getMax(Direction.Axis.Y) > 1.01 || !w.getBlockState(b.up()).getCollisionShape(w, b.up()).isEmpty();
     }
 
     // ------------------------------------------------------------ boshlash
@@ -206,12 +231,22 @@ public class LibrarianController {
             return;
         }
         // villager bir marta olgan joy eng ishonchlisi - uni osonlikcha almashtirmaymiz
-        boolean taken = lectern != null && ticks > 15 && villager.getBoundingBox().intersects(new Box(lectern));   // villager o'sha katakka kirib oldi
+        if (good != null && !good.equals(lectern) && ticks < 160 && free(c.world, p, good)) lectern = good;
+        if (lectern != null && lectern.equals(good) && ticks < 400 && !villager.hasVehicle() && villager.getBoundingBox().intersects(new Box(lectern))) {
+            nudge(c, p);
+            return;
+        }
+        boolean taken = lectern != null && ticks > (lectern.equals(good) ? 160 : 15) && villager.getBoundingBox().intersects(new Box(lectern));   // villager o'sha katakka kirib oldi
         if (lectern == null || taken || ticks > (worked ? 200 : 60)) {
             BlockPos next = spot(c.world, p);
-            if (taken && (next == null || next.getY() != level())) return;   // chiqishini kutamiz
-            if (next == null) {
-                if (ticks > 100) fail(c, Lang.t("§cAuto Librarian: villager yonida lectern qo'yishga joy yo'q"));
+            // panjara ustidagi lecternni villager ololmaydi: ishlagan joy bor ekan, bo'shashini kutamiz
+            if (next != null && next.getY() != level() && !villager.hasVehicle() && good != null && ticks < 600) {
+                nudge(c, p);
+                return;
+            }
+            if (next == null || taken && next.getY() != level()) {   // joyni villager to'sib turibdi
+                nudge(c, p);
+                if (ticks > 600) fail(c, Lang.t("§cAuto Librarian: villager yonida lectern qo'yishga joy yo'q"));
                 return;
             }
             lectern = next;
@@ -237,15 +272,16 @@ public class LibrarianController {
 
     /** Pritsel turgan joy, bo'lmasa villager'ga eng yaqin qo'ysa bo'ladigan joy. */
     private BlockPos spot(ClientWorld w, ClientPlayerEntity p) {
+        java.util.Set<BlockPos> area = area(w);
         BlockHitResult now = UseHelper.look(w, p, RaycastContext.FluidHandling.NONE);
         if (now != null) {
             BlockPos b = now.getBlockPos().offset(now.getSide());
-            if (b.getY() == level() && b.isWithinDistance(villager.getBlockPos(), 3.5) && !bad.contains(b) && free(w, p, b)) return b;
+            if (b.getY() == level() && b.isWithinDistance(villager.getBlockPos(), 3.5) && !bad.contains(b) && free(w, p, b) && reaches(area, b)) return b;
         }
         BlockPos feet = villager.getBlockPos(), best = null;
         double score = 1e9;
         for (BlockPos b : BlockPos.iterate(feet.add(-3, -1, -3), feet.add(3, 1, 3))) {
-            if (bad.contains(b) || !free(w, p, b)) continue;
+            if (bad.contains(b) || !free(w, p, b) || !reaches(area, b)) continue;
             // qayiq/vagondagi villager yurolmaydi - kasbni faqat 2 blok ichidagi lecterndan oladi
             if (villager.hasVehicle() && villager.getEntityPos().distanceTo(Vec3d.ofCenter(b)) > 1.9) continue;
             // villager faqat o'zi turgan balandlikdagi lecternga bemalol yetadi (panjara ustidagisiga yo'q)
@@ -256,6 +292,55 @@ public class LibrarianController {
             }
         }
         return best;
+    }
+
+    /** Tor joyda villager lectern o'rnida turib qolsa: ozgina turtib qo'yamiz va joyimizga qaytamiz. */
+    private void nudge(MinecraftClient c, ClientPlayerEntity p) {
+        if (ticks < 30) return;
+        if (ticks % 40 < 14 && !villager.hasVehicle()) walk(c, p, villager.getEntityPos(), 0.2);
+        else walk(c, p, home, 0.15);
+    }
+
+    /** Villager yurib bora oladigan kataklar (panjara, devor ortiga o'tolmaydi); qayiqda bo'lsa bo'sh. */
+    private java.util.Set<BlockPos> area(ClientWorld w) {
+        java.util.Set<BlockPos> seen = new java.util.HashSet<>();
+        if (villager.hasVehicle()) return seen;
+        BlockPos from = villager.getBlockPos();
+        if (!w.getBlockState(from).getCollisionShape(w, from).isEmpty()) {   // panjaraga suyanib turibdi: markazi panjara katagida
+            double near = 9;
+            for (Direction d : Direction.Type.HORIZONTAL) {
+                BlockPos n = villager.getBlockPos().offset(d);
+                double dist = Vec3d.ofBottomCenter(n).squaredDistanceTo(villager.getEntityPos());
+                if (dist < near && w.getBlockState(n).getCollisionShape(w, n).isEmpty()) {
+                    near = dist;
+                    from = n;
+                }
+            }
+        }
+        java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>(java.util.List.of(from));
+        seen.add(from);
+        while (!q.isEmpty()) {
+            BlockPos at = q.poll();
+            for (Direction d : Direction.Type.HORIZONTAL) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    BlockPos n = at.offset(d).up(dy);
+                    if (seen.contains(n) || !n.isWithinDistance(from, 5) || !w.getBlockState(n).getCollisionShape(w, n).isEmpty()
+                            || !w.getBlockState(n.up()).getCollisionShape(w, n.up()).isEmpty()) continue;
+                    var floor = w.getBlockState(n.down()).getCollisionShape(w, n.down());
+                    if (floor.isEmpty() || floor.getMax(Direction.Axis.Y) > 1.01) continue;   // jar yoki panjara usti
+                    seen.add(n);
+                    q.add(n);
+                }
+            }
+        }
+        return seen;
+    }
+
+    /** Lectern shu joyda bo'lsa villager yoniga bora oladimi. */
+    private static boolean reaches(java.util.Set<BlockPos> area, BlockPos b) {
+        if (area.isEmpty() || area.contains(b)) return true;
+        for (Direction d : Direction.Type.HORIZONTAL) if (area.contains(b.offset(d))) return true;
+        return false;
     }
 
     /** Villager turgan pol balandligi (qayiqda o'tirganda oyog'i poldan pastroq bo'ladi). */
@@ -303,10 +388,11 @@ public class LibrarianController {
         if (librarian(villager)) {
             replaced = 0;
             worked = true;
+            good = lectern;
             go(Step.OPEN);
         } else if (ticks > 20 && !c.world.getBlockState(lectern).isOf(Blocks.LECTERN)) {
             go(Step.PLACE);   // server qabul qilmadi
-        } else if (ticks > 300) {
+        } else if (ticks > (good != null && !good.equals(lectern) ? 140 : 300)) {
             if (++replaced > 2) {
                 fail(c, Lang.t("§cAuto Librarian: villager lecternni olmayapti - kunduzi urinib ko'ring, yo'li ochiq bo'lsin"));
                 return;

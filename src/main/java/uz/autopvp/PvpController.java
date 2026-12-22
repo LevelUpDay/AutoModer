@@ -39,6 +39,7 @@ import org.lwjgl.glfw.GLFW;
 import uz.aimassist.AimAssistClient;
 import uz.aimassist.AimAssistConfig;
 import uz.autobridge.AutoBridgeClient;
+import uz.autobridge.BridgeController;
 import uz.autoclutch.AutoClutchClient;
 import uz.autocobweb.AutoCobwebClient;
 import uz.autocpvp.AutoCpvpClient;
@@ -61,7 +62,9 @@ import uz.spearlunger.Rotations;
 import uz.spearlunger.SmoothLook;
 import uz.spearlunger.SpearLungerClient;
 import uz.spearlunger.Steer;
+import uz.spearlunger.TargetMotion;
 
+import java.util.List;
 import java.util.Random;
 
 /**
@@ -71,11 +74,15 @@ import java.util.Random;
  * kamera silliq buriladi. O'zi: otish, qalqon, ovqat/eliksir, yurish (jarga tushmasdan) va nishon tanlash.
  */
 public class PvpController {
-    private enum Phase { FIGHT, FLEE, CONSUME, SPLASH, SHOOT, BLOCK, LAUNCH, RISE }
+    private enum Phase { FIGHT, FLEE, CONSUME, SPLASH, SHOOT, BLOCK, LAUNCH, RISE, BRIDGE }
 
     private final Random rng = new Random();
     private final AimAssistConfig melee = new AimAssistConfig();
     private Phase phase = Phase.FIGHT;
+    private final Tactics tactics = new Tactics(grip());
+    /** Yaqindagi (10 blok) hamma dushmanlar, nishon ham ichida. */
+    private List<LivingEntity> near = List.of();
+    private int trapCd = 0, waterCd = 0, wallCd = 0, bridgeCd = 0;
     private LivingEntity target = null;
     private int phaseTicks = 0, idle = 0;
     private int fleeCd = 0, healCd = 0, smashCd = 0, flyCd = 0, pearlCd = 0, shotCd = 0, blockCd = 0, buffCd = 0, swapCd = 0;
@@ -103,6 +110,7 @@ public class PvpController {
             letGo(c);
             phase = Phase.FIGHT;
             target = null;
+            tactics.clear();
             grip().clear();
             return;
         }
@@ -111,6 +119,8 @@ public class PvpController {
                 letGo(c);
                 SpearLungerClient.CONTROLLER.dismiss(c, p);
                 PlayerChaseClient.CONTROLLER.dismiss();
+                AutoBridgeClient.CONTROLLER.dismiss();
+                tactics.clear();
                 phase = Phase.FIGHT;
                 target = null;
             }
@@ -127,7 +137,12 @@ public class PvpController {
         cooldowns();
         phaseTicks++;
         target = pick(c, p, cfg);
+        near = c.world.getEntitiesByClass(LivingEntity.class, p.getBoundingBox().expand(10), x -> valid(c, p, x, cfg, 1));
 
+        if (AutoBridgeClient.CONTROLLER.hired() && AutoBridgeClient.CONTROLLER.busy()) {
+            bridging(c, p, cfg);
+            return;
+        }
         // ishni topshirganmiz (yoki boshqa modul qutqaryapti) - tugaguncha aralashmaymiz
         if (!SpearLungerClient.CONTROLLER.idle() || !PlayerChaseClient.CONTROLLER.idle()) {
             status = SpearLungerClient.CONTROLLER.idle() ? Lang.t("uchish/pearl") : "mace/lunge";
@@ -142,6 +157,15 @@ public class PvpController {
         offhand(c, p, cfg);
         if (c.currentScreen != null) return;   // o'zimiz ochgan inventar hali yopilmagan
 
+        if (tactics.busy()) {
+            status = tactics.walling() ? Lang.t("devor") : Lang.t("lava/suv");
+            stopUse(c);
+            if (tactics.tick(c, p, cfg)) {
+                if (target != null && !tactics.walling()) approach(c, p, cfg, target, 3.2);
+                return;
+            }
+            if (consuming != null && phase == Phase.CONSUME) phaseTicks = 0;
+        }
         switch (phase) {
             case FLEE -> {
                 status = Lang.t("qochish");
@@ -184,6 +208,10 @@ public class PvpController {
         blockCd = Math.max(0, blockCd - 1);
         buffCd = Math.max(0, buffCd - 1);
         swapCd = Math.max(0, swapCd - 1);
+        trapCd = Math.max(0, trapCd - 1);
+        waterCd = Math.max(0, waterCd - 1);
+        wallCd = Math.max(0, wallCd - 1);
+        bridgeCd = Math.max(0, bridgeCd - 1);
         if (--sideLeft <= 0) {
             sideLeft = 12 + rng.nextInt(28);
             side = rng.nextBoolean() ? 1 : -1;
@@ -268,6 +296,21 @@ public class PvpController {
                 return;
             }
         }
+        if (cfg.traps && trapCd == 0 && gap < 4 && d > 2 && sees && p.isOnGround() && t.isOnGround() && !AimAssistClient.CONTROLLER.swapping()
+                && !c.world.getBlockState(t.getBlockPos()).isOf(Blocks.COBWEB)) {
+            if (has(p, cfg, s -> s.isOf(Items.COBWEB) ? 1 : 0)) {
+                // qulay payt kelguncha har tick so'raymiz; qo'yilgach dam
+                if (AutoCobwebClient.CONTROLLER.sincePlaced() < 30) trapCd = 90 + rng.nextInt(60);
+                else AutoCobwebClient.CONTROLLER.engage(t, cfg.turnSpeed, cfg.inventory);
+            } else {
+                trapCd = 12;   // hozir pol ko'rinmasa birozdan keyin yana qaraymiz
+                if (tactics.lava(c, p, t, cfg)) {
+                    trapCd = 140 + rng.nextInt(60);
+                    stopUse(c);
+                    return;
+                }
+            }
+        }
         // wind charge + mace: yaqin jangda ham vaqti-vaqti bilan
         if (mace && smashCd == 0 && p.isOnGround() && d < 9 && has(p, cfg, s -> s.isOf(Items.WIND_CHARGE) ? 1 : 0) && openAbove(c.world, p)) {
             smashCd = 90 + rng.nextInt(60);
@@ -338,6 +381,20 @@ public class PvpController {
             hand(c, () -> PlayerChaseClient.CONTROLLER.engage(pl, false, true));
             return;
         }
+        if (cfg.blocks && cfg.walk && bridgeCd == 0 && blocked > 25 && p.isOnGround() && d < 40 && Math.abs(t.getY() - p.getY()) < 4 && !userMoving(c)
+                && Grip.find(p, BridgeController::score, cfg.inventory) >= 0) {
+            float yaw = Rotations.yawTo(p.getEntityPos(), t.getEntityPos());
+            if (gapAhead(c.world, p, cfg, t)) {
+                bridgeCd = 40;
+                blocked = 0;
+                hand(c, () -> {
+                    grip().release(c, p);
+                    AutoBridgeClient.CONTROLLER.engage(yaw);
+                });
+                set(Phase.BRIDGE);
+                return;
+            }
+        }
         if (buff(p, cfg, d)) return;
         if (cfg.ranged && shotCd == 0 && sees && gap > (closes(p, cfg) ? 9 : 5) && d < 45 && has(p, cfg, s -> ranged(p, s))) {
             stopUse(c);
@@ -350,6 +407,20 @@ public class PvpController {
         if (gap < 8 && cfg.melee) hold(c, p, cfg, s -> weapon(p, s), 0);   // cooldown yo'lda to'ladi
         lookAt(p, cfg, t);
         approach(c, p, cfg, t, 2.6);
+    }
+
+    /** Ko'prik quryapmiz: narigi tomonga yetsak, dushman yaqinlashsa yoki yo'nalish o'zgarsa - to'xtatamiz. */
+    private void bridging(MinecraftClient c, ClientPlayerEntity p, PvpConfig cfg) {
+        BridgeController b = AutoBridgeClient.CONTROLLER;
+        status = String.format(Lang.t("ko'prik %d"), b.placed());
+        if (phase == Phase.BRIDGE) set(Phase.FIGHT);
+        if (target == null) {
+            b.dismiss();
+            return;
+        }
+        float to = Rotations.yawTo(p.getEntityPos(), target.getEntityPos());
+        boolean over = b.placed() > 0 && safe(c.world, p, to, Math.min(3.5, Math.max(1.5, p.distanceTo(target) - 1.5)));
+        if (over || p.distanceTo(target) < 3.6 || Math.abs(MathHelper.wrapDegrees(to - b.yaw())) > 40 || p.hurtTime > 0 && p.distanceTo(target) < 6) b.dismiss();
     }
 
     // ------------------------------------------------------------ yaqin jang
@@ -451,7 +522,7 @@ public class PvpController {
         boolean aimed = Rotations.isAimed(p, aim[0], aim[1], (float) Math.max(0.4, Math.toDegrees(Math.atan(0.25 / Math.max(1, d)))));
         if (s.isOf(Items.CROSSBOW) && charged(s) || ranged(p, s) < 40) {   // darhol otiladiganlar
             if (using) return;
-            if (aimed) {
+            if (aimed && (TargetMotion.steady(t) || phaseTicks > 30)) {
                 c.interactionManager.interactItem(p, Hand.MAIN_HAND);
                 p.swingHand(Hand.MAIN_HAND);
                 endShot(c, 4 + rng.nextInt(3));
@@ -471,7 +542,7 @@ public class PvpController {
         }
         use(c);
         int need = s.isOf(Items.BOW) ? 21 : s.isOf(Items.TRIDENT) ? 11 : CrossbowItem.getPullTime(s, p) + 1;
-        if (p.getItemUseTime() < need || !aimed && !s.isOf(Items.CROSSBOW) && phaseTicks < 60) return;
+        if (p.getItemUseTime() < need || !s.isOf(Items.CROSSBOW) && phaseTicks < 60 && (!aimed || !TargetMotion.steady(t))) return;
         c.options.useKey.setPressed(false);
         usingKey = false;
         c.interactionManager.stopUsingItem(p);
@@ -549,8 +620,14 @@ public class PvpController {
     private boolean survive(MinecraftClient c, ClientPlayerEntity p, PvpConfig cfg) {
         float hp = p.getHealth();
         double d = target == null ? 99 : p.distanceTo(target);
+        if (cfg.water && waterCd == 0 && p.isOnFire() && !p.isInLava() && !p.hasStatusEffect(StatusEffects.FIRE_RESISTANCE) && tactics.water(c, p, cfg)) {
+            waterCd = 60;
+            stopUse(c);
+            return true;
+        }
+        int limit = healAt(cfg);
         boolean many = AutoCpvpClient.CONTROLLER.recentPops() >= 2;
-        if (cfg.potions && hp <= cfg.eatHealth + 2 && healCd == 0 && has(p, cfg, s -> healing(s) ? 1 : 0)) {
+        if (cfg.potions && hp <= limit + 2 && healCd == 0 && has(p, cfg, s -> healing(s) ? 1 : 0)) {
             stopUse(c);
             set(Phase.SPLASH);
             splash(c, p, cfg);
@@ -558,7 +635,7 @@ public class PvpController {
         }
         boolean food = cfg.food && has(p, cfg, s -> food(p, s));
         // absorption bor ekan jang davom etadi - har urilganda qochib yurmaymiz
-        boolean weak = hp <= cfg.eatHealth && p.getAbsorptionAmount() < 2;
+        boolean weak = hp <= limit && p.getAbsorptionAmount() < 2;
         if ((many || weak && (food || hp <= 6)) && d < 9 && cfg.retreatPearl && fleeCd == 0
                 && AutoCpvpClient.CONTROLLER.flee(c, p, target instanceof PlayerEntity pl ? pl : null, crystal(cfg, false))) {
             stopUse(c);
@@ -570,9 +647,18 @@ public class PvpController {
         if (!food || healCd > 0 || p.isUsingItem()) return false;
         boolean quiet = d > 12 || target == null;
         quiet |= d > 7 && hp < 15;   // endigina qochib keldik
+        if (weak && !quiet && cfg.blocks && wallCd == 0 && near.size() < 2 && tactics.wall(c, p, target, cfg)) {
+            wallCd = 200;
+            stopUse(c);
+            startHeal(p, cfg, false);
+            return true;
+        }
         if (weak || quiet && hp < p.getMaxHealth() - 5 || quiet && p.getHungerManager().getFoodLevel() <= 14) return startHeal(p, cfg, quiet);
         return false;
     }
+
+    /** Bir nechta dushman bo'lsa ertaroq davolanamiz. */
+    private int healAt(PvpConfig cfg) { return Math.min(16, cfg.eatHealth + (cfg.crowd ? Math.max(0, Math.min(3, near.size()) - 1) * 2 : 0)); }
 
     /** quiet = dushman uzoqda: oddiy ovqat ham bo'ladi; yaqinda faqat oltin olma foyda beradi. */
     private boolean startHeal(ClientPlayerEntity p, PvpConfig cfg, boolean quiet) {
@@ -698,6 +784,11 @@ public class PvpController {
         else if (d < ideal - 0.9) want = cfg.strafe ? side * 135 : 180;
         else if (cfg.strafe) want = side * 85;
         else return;
+        // bir nechta dushman: boshqalardan uzoqlashtiradigan tomon - ular nishon orqasida, bir chiziqda qolsin
+        if (cfg.crowd && near.size() > 1 && !go) {
+            side = danger(p, to + 85) <= danger(p, to - 85) ? 1 : -1;
+            want = side * (near.size() > 2 ? 125 : 100);
+        }
         Float dir = null;
         for (float o : new float[] {want, -want, want * 0.5f, want > 90 || want < -90 ? side * 100 : side * 50, -side * 50, side * 90, -side * 90}) {
             if (!cfg.edgeSafe || safe(c.world, p, to + o, go && d > ideal + 2 ? 2.4 : 1.4)) {
@@ -720,6 +811,14 @@ public class PvpController {
                 || run && d > 6 && p.isSprinting() && (!cfg.edgeSafe || safe(c.world, p, dir, 4.5)));
         Steer.press(c, dir, false, hop, run);
         moving = true;
+    }
+
+    /** Shu tomonga 2 blok yurilsa nishondan boshqa dushmanlarga qanchalik yaqin bo'lamiz. */
+    private double danger(ClientPlayerEntity p, float yaw) {
+        Vec3d at = p.getEntityPos().add(Vec3d.fromPolar(0, yaw).multiply(2));
+        double sum = 0;
+        for (LivingEntity e : near) if (e != target) sum += 1 / Math.max(0.5, e.getEntityPos().distanceTo(at));
+        return sum;
     }
 
     private static boolean openAbove(ClientWorld w, ClientPlayerEntity p) {
@@ -782,7 +881,9 @@ public class PvpController {
 
     /** Yaqin va joni kam - afzal; ko'rinmaydigani keyin. */
     private static double score(ClientPlayerEntity p, LivingEntity e) {
-        return p.distanceTo(e) + e.getHealth() * 0.15 + (p.canSee(e) ? 0 : 8);
+        double reach = Rotations.boxDistance(p.getEyePos(), e.getBoundingBox());
+        // qo'l yetadigan dushman turganda orqadagisining ortidan yugurmaymiz; bittasini oxirigacha
+        return p.distanceTo(e) + (reach > 3 ? 4 : 0) + Math.min(40, e.getHealth() + e.getAbsorptionAmount()) * 0.15 + (p.canSee(e) ? 0 : 8);
     }
 
     private static boolean valid(MinecraftClient c, ClientPlayerEntity p, LivingEntity e, PvpConfig cfg, double k) {

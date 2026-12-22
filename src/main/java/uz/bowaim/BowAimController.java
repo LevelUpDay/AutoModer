@@ -123,6 +123,7 @@ public class BowAimController {
         if (!cfg.autoShoot || !aimed) return;
 
         if (bow && BowItem.getPullProgress(p.getItemUseTime()) >= cfg.shootCharge / 100.0f - 1e-3) {
+            if (cfg.predict && p.getItemUseTime() < 60 && !TargetMotion.steady(target)) return;   // endigina burildi - bir oz kutamiz
             // o'ng tugmani bosib tursangiz vanilla keyingi tickda yana tortishni boshlaydi
             c.interactionManager.stopUsingItem(p);
         } else if (tridentUse && p.getItemUseTime() >= 10) {

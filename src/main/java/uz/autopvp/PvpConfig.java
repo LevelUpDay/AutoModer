@@ -32,6 +32,12 @@ public class PvpConfig {
     /** Kamon, arbalet, Loyalty trident, qor to'pi/tuxum. */
     public boolean ranged = true;
     public boolean shield = true;
+    /** Cobweb va lava: dushman oyog'iga (lava keyin paqirga qaytarib olinadi). */
+    public boolean traps = true;
+    /** Suv: yonayotganda o'zini o'chirish. */
+    public boolean water = true;
+    /** Bloklar: davolanishdan oldin devor, jar ustidan ko'prik. */
+    public boolean blocks = true;
     public boolean potions = true;
     public boolean food = true;
     /** Hotbar'da yo'q narsani E bilan inventardan oladi. */
@@ -53,6 +59,8 @@ public class PvpConfig {
     public boolean walk = true;
     /** Nishon atrofida yonga yurish. */
     public boolean strafe = true;
+    /** Bir nechta dushman: o'rab olishlariga yo'l qo'ymaydi, ertaroq chekinadi. */
+    public boolean crowd = true;
     /** Sakrab crit urish. */
     public boolean crit = true;
 

@@ -120,6 +120,8 @@ public class Config {
      */
     public Map<String, Map<String, Boolean>> profiles = new LinkedHashMap<>();
     public String activeProfile = "Standart";
+    /** Tayyor profillar (BedWars, Crystal PvP, SMP) bir marta qo'shilgan. */
+    public boolean presetsAdded = false;
 
     public AntiCheat ac() {
         if (antiCheat == null) antiCheat = new AntiCheat();

@@ -29,7 +29,19 @@ public final class InvHelper {
         click(c, p, slot, 0, SlotActionType.QUICK_MOVE);
     }
 
+    /** Modullar oxirgi marta shu slotga (0-8 hotbar, 40 chap qo'l) qachon tekkan (o'yinchi yoshi) - Auto Refill uchun. */
+    private static final int[] touched = new int[41];
+
+    /** Oxirgi ticks tick ichida biror modul shu slotdagi narsani almashtirganmi. */
+    public static boolean touched(ClientPlayerEntity p, int slot, int ticks) {
+        int ago = p.age - touched[slot];
+        return touched[slot] != 0 && ago >= 0 && ago < ticks;
+    }
+
     private static void click(MinecraftClient c, ClientPlayerEntity p, int slot, int button, SlotActionType type) {
+        if (type == SlotActionType.SWAP && button < 41) touched[button] = p.age;
+        if (slot >= 36 && slot < 45) touched[slot - 36] = p.age;
+        if (slot == 45) touched[40] = p.age;
         Config.AntiCheat ac = Config.get().ac();
         if (ac.openInventory && c.currentScreen == null) {
             // E: inventar ochiladi va bir necha tick ochiq turadi (ko'rinadi)

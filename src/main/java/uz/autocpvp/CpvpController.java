@@ -412,7 +412,7 @@ public class CpvpController {
 
     // ------------------------------------------------------------ ko'rinish (pritsel qayerga)
     /** pos yonidagi qattiq blokning ko'rinib turgan yuzasi: {nuqta, yuza yo'nalishi}. */
-    private static Vec3d[] support(ClientWorld w, ClientPlayerEntity p, BlockPos pos) {
+    public static Vec3d[] support(ClientWorld w, ClientPlayerEntity p, BlockPos pos) {
         for (Direction d : new Direction[] {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
             BlockPos n = pos.offset(d);
             BlockState st = w.getBlockState(n);

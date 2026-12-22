@@ -97,11 +97,34 @@ public final class SmoothLook {
         return MathHelper.wrapDegrees(yaw - p.getYaw()) * userYaw + (pitch - p.getPitch()) * userPitch < 0;
     }
 
+    /** O'tgan tick oxirida (serverga ketgan) qarash. */
+    private static float sentYaw, sentPitch;
+
+    /** END_CLIENT_TICK: shu tickdagi qarash serverga ketdi. */
+    public static void sent(MinecraftClient c) {
+        if (c.player == null) return;
+        sentYaw = c.player.getYaw();
+        sentPitch = c.player.getPitch();
+    }
+
+    /**
+     * Yana (dy, dp) burilsa bir tickdagi jami burilish limit'dan oshib ketmasin (bir tickda ikki modul burishi mumkin):
+     * qancha qismi mumkinligi, 0..1.
+     */
+    public static float allowed(ClientPlayerEntity p, float dy, float dp) {
+        if (limit >= 180) return 1;
+        float a = MathHelper.wrapDegrees(p.getYaw() - sentYaw), b = p.getPitch() - sentPitch;
+        float max = Math.max(limit, (float) Math.hypot(a, b));
+        for (float k = 1; k > 0; k -= 0.05f) if (Math.hypot(a + dy * k, b + dp * k) <= max) return k;
+        return 0;
+    }
+
     private static void apply(ClientPlayerEntity p, float progress) {
         if (!active) return;
         float g = Rotations.gcd();
-        float dy = (int) ((stepYaw * progress - doneYaw) / g) * g;
-        float dp = (int) ((stepPitch * progress - donePitch) / g) * g;
+        float needYaw = stepYaw * progress - doneYaw, needPitch = stepPitch * progress - donePitch, k = allowed(p, needYaw, needPitch);
+        float dy = (int) (needYaw * k / g) * g;
+        float dp = (int) (needPitch * k / g) * g;
         if (dy == 0 && dp == 0) return;
         float before = p.getPitch();
         p.changeLookDirection(dy / 0.15, dp / 0.15);

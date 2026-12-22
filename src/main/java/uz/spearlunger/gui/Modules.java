@@ -57,6 +57,8 @@ import uz.spearlunger.Lang;
 import uz.spearlunger.SpearLungerClient;
 
 import java.util.ArrayList;
+import uz.autorefill.AutoRefillClient;
+import uz.autorefill.RefillConfig;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,6 +82,7 @@ public final class Modules {
             all = build();
             for (Module m : all) m.settings();   // tugmalar KeyCombo'ga yozilsin
             ensureDefaultProfile();
+            addPresets();
         }
         return all;
     }
@@ -97,6 +100,42 @@ public final class Modules {
             c.profiles.put(c.activeProfile, snapshot());
         } else if (!c.profiles.containsKey(c.activeProfile)) {
             c.activeProfile = c.profiles.keySet().iterator().next();
+        }
+    }
+
+    /** Tayyor profillar: o'yin turi -> yoqiladigan modullar. Jang modullari (Auto PvP) o'z tugmasida qoladi. */
+    private static final Map<String, List<String>> PRESETS = new LinkedHashMap<>();
+
+    static {
+        PRESETS.put("BedWars", List.of("Fast Place", "Auto Refill", "Auto Clutch", "Quick Click", "Chest Stealer", "Nametags+", "Pearl Tracker", "NoRender"));
+        PRESETS.put("Crystal PvP", List.of("Auto CPVP", "Auto Totem", "Auto Refill", "Nametags+", "Pearl Tracker", "NoRender"));
+        PRESETS.put("SMP", List.of("Spear Lunger", "Auto Totem", "Auto Mace", "Auto Elytra", "Auto Clutch", "Auto Cobweb", "Auto Refill",
+                "Quick Click", "Nametags+", "Pearl Tracker", "NoRender"));
+    }
+
+    /** Bir marta qo'shiladi; hozirgi profil o'zgarmaydi. O'chirilgan/o'zgartirilganlari qaytib kelmaydi. */
+    private static void addPresets() {
+        Config c = Config.get();
+        if (c.presetsAdded) return;
+        c.presetsAdded = true;
+        PRESETS.forEach((name, on) -> {
+            Map<String, Boolean> m = new LinkedHashMap<>();
+            for (Module mod : all) if (mod.toggleable()) m.put(mod.name, on.contains(mod.name) || mod.name.equals("Arraylist") && c.arraylist);
+            c.profiles.putIfAbsent(name, m);
+        });
+        Config.save();
+    }
+
+    /** Profil tugmalari (SpearLungerClient) - har tick. */
+    public static void profileKeys(MinecraftClient mc) {
+        String before = activeProfile();
+        while (SpearLungerClient.keyNextProfile.wasPressed()) cycleProfile(1);
+        List<String> names = profileNames();
+        for (int i = 0; i < SpearLungerClient.keyProfiles.length; i++) {
+            while (SpearLungerClient.keyProfiles[i].wasPressed()) if (i < names.size()) switchProfile(names.get(i));
+        }
+        if (mc.player != null && !before.equals(activeProfile())) {
+            mc.player.sendMessage(net.minecraft.text.Text.literal("§d" + Lang.t("Profil") + ": §f" + Lang.t(activeProfile())), true);
         }
     }
 
@@ -180,6 +219,7 @@ public final class Modules {
         AimAssistConfig.save();
         VaultConfig.save();
         QuickClickConfig.save();
+        RefillConfig.save();
     }
 
     private static List<Module> build() {
@@ -272,6 +312,9 @@ public final class Modules {
                     bool("Ender pearl", "Uzoq yoki yo'l yopiq bo'lsa nishon oldiga pearl", () -> c.pearl, v -> c.pearl = v),
                     bool("Kamon va otish", "Kamon, arbalet, Loyalty trident, qor to'pi - uzoqdagi nishonga", () -> c.ranged, v -> c.ranged = v),
                     bool("Qalqon", "O'q kelsa yoki tepadan mace bilan tushishsa ko'taradi", () -> c.shield, v -> c.shield = v),
+                    bool("Tuzoqlar", "Dushman oyog'iga cobweb yoki lava (lavani qaytarib oladi)", () -> c.traps, v -> c.traps = v),
+                    bool("Suv", "Yonayotganda suv quyib o'chiradi va qaytarib oladi", () -> c.water, v -> c.water = v),
+                    bool("Bloklar", "Davolanishdan oldin devor; jar bo'lsa ko'prik qurib boradi", () -> c.blocks, v -> c.blocks = v),
                     bool("Eliksirlar", "Jon kamaysa healing, jangdan oldin kuch/tezlik", () -> c.potions, v -> c.potions = v),
                     bool("Ovqat", "Jon kamaysa oltin olma, tinch paytda oddiy ovqat", () -> c.food, v -> c.food = v),
                     bool("Inventardan olish", "Hotbar'da bo'lmasa E bilan inventardan oladi, keyin qaytaradi", () -> c.inventory, v -> c.inventory = v),
@@ -286,6 +329,7 @@ public final class Modules {
                     group("Harakat"),
                     bool("O'zi yurish", "Siz boshqa tomonga yurmasangiz nishonga yaqinlashadi", () -> c.walk, v -> c.walk = v),
                     bool("Yonga yurish", "Nishon atrofida aylanib uradi - unga tegish qiyinroq", () -> c.strafe, v -> c.strafe = v),
+                    bool("Guruhga qarshi", "Bir nechta dushman bo'lsa o'rab olishlariga yo'l qo'ymaydi va ertaroq davolanadi", () -> c.crowd, v -> c.crowd = v),
                     bool("Crit", "Sakrab, tushayotganda uradi", () -> c.crit, v -> c.crit = v),
                     group("Omon qolish"),
                     num("Davolanish joni", "Jon shundan kam/teng bo'lsa davolanadi", 2, 18, () -> c.eatHealth, v -> c.eatHealth = v,
@@ -449,6 +493,22 @@ public final class Modules {
             s.add(bool("Zirh ham", "Profilda zirh slotlari bo'lsa yaxshirog'ini kiydiradi", () -> c.armor, v -> c.armor = v));
             s.add(bool("Xabarlar", "Tugagach ekranda xabar", () -> c.messages, v -> c.messages = v));
             return s;
+        }));
+
+        l.add(new Module("Auto Refill", "Hotbar'dagi narsa tugasa yoki oz qolsa inventardan o'sha slotga to'ldiradi",
+                Module.Category.PVP, () -> RefillConfig.get().enabled, v -> RefillConfig.get().enabled = v, () -> {
+            RefillConfig c = RefillConfig.get();
+            return List.of(
+                    key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi", AutoRefillClient.keyToggle),
+                    num("Qancha qolganda", "To'plamning shuncha foizi qolsa to'ldiradi (0 - faqat tugaganda)", 0, 50, () -> c.percent,
+                            v -> c.percent = v, v -> v == 0 ? Lang.t("tugaganda") : v + "%"),
+                    bool("O'xshashi ham", "Aynan o'zi qolmasa: boshqa blok, qilich, asbob yoki ovqat", () -> c.similar, v -> c.similar = v),
+                    bool("Chap qo'l", "Chap qo'ldagi narsa ham (totem - Auto Totem yoqilgan bo'lsa uniki)", () -> c.offhand, v -> c.offhand = v),
+                    bool("Jangda faqat tugaganda", "Dushman yaqin bo'lsa oz qolganini kutib turadi", () -> c.calm, v -> c.calm = v),
+                    num("Kechikish", "Shuncha tickdan keyin (ustiga 0-2 tasodifiy)", 0, 20, () -> c.delay, v -> c.delay = v,
+                            v -> v + Lang.t(" tick")),
+                    items("To'ldirilmaydi", "Shu narsalarga tegmaydi", c.off),
+                    bool("Xabarlar", "Nima to'ldirilganini yozadi", () -> c.messages, v -> c.messages = v));
         }));
 
         l.add(new Module("Pearl Boost", "H: pearl + uning yo'liga wind charge - havoga teleport (keyin mace)",
@@ -1056,6 +1116,18 @@ public final class Modules {
             Config c = Config.get();
             return List.of(choice("Til", "Butun modning tili", Lang.NAMES,
                     () -> Math.floorMod(c.language, Lang.NAMES.length), v -> c.language = v));
+        }));
+
+        l.add(new Module("Profillar", "O'yin turiga qarab modullar to'plamini bitta tugma bilan almashtirish",
+                Module.Category.CLIENT, null, null, () -> {
+            List<Setting> s = new ArrayList<>();
+            s.add(key("Keyingi profil", "Bosilganda navbatdagi profilga o'tadi", SpearLungerClient.keyNextProfile));
+            s.add(group("Profil tugmalari"));
+            List<String> names = profileNames();
+            for (int i = 0; i < names.size() && i < SpearLungerClient.keyProfiles.length; i++) {
+                s.add(key((i + 1) + ". " + Lang.t(names.get(i)), "Bosilganda shu profil modullari yoqiladi", SpearLungerClient.keyProfiles[i]));
+            }
+            return s;
         }));
 
         l.add(new Module("Arraylist", "Ekran chetida yoqilgan modullar ro'yxati (Meteor kabi)",
