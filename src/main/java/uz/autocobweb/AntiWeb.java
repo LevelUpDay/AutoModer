@@ -1,5 +1,6 @@
 package uz.autocobweb;
 
+import uz.spearlunger.Lang;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -120,7 +121,7 @@ class AntiWeb {
                 && isWeb(c.world, hit.getBlockPos()) && hit.getSide() == Direction.UP) {
             water = hit.getBlockPos().up();
             UseHelper.click(c, p, hit);
-            say(p, "§bAnti-web: suv");
+            say(p, Lang.t("§bAnti-web: suv"));
             enter(Phase.PICKUP, 0);
             return;
         }

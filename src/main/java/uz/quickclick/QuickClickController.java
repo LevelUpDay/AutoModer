@@ -1,5 +1,6 @@
 package uz.quickclick;
 
+import uz.spearlunger.Lang;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
@@ -74,7 +75,7 @@ public class QuickClickController {
         }
         int slot = Grip.find(p, s -> act.score(p, s), true);
         if (slot < 0) {
-            p.sendMessage(Text.literal("§eQuick Click: " + act.title + " yo'q"), true);
+            p.sendMessage(Text.literal("§eQuick Click: " + Lang.t(act.title) + Lang.t(" yo'q")), true);
             return false;
         }
         if (p.getItemCooldownManager().isCoolingDown(p.getInventory().getStack(slot))) return true;

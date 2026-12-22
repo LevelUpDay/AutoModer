@@ -1,5 +1,6 @@
 package uz.spearlunger.gui;
 
+import uz.spearlunger.Lang;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -39,7 +40,7 @@ public class ModuleScreen extends Screen {
 
     /** bindNow = true: ochilishi bilan yoqish/o'chirish tugmasini kutadi (ClickGUI'da o'rta tugma). */
     public ModuleScreen(Module module, Screen parent, boolean bindNow) {
-        super(Text.literal(module.name));
+        super(Text.literal(Lang.t(module.name)));
         this.module = module;
         this.parent = parent;
         if (bindNow) listening = module.toggleKey();
@@ -88,9 +89,9 @@ public class ModuleScreen extends Screen {
         // oyna
         ctx.fill(x + 3, top + 3, x + W + 3, bodyBottom + 4, 0x40000000);
         ctx.fill(x, top, x + W, bodyTop, accent);
-        ctx.drawTextWithShadow(textRenderer, "‹ Orqaga", x + 6, top + 6,
+        ctx.drawTextWithShadow(textRenderer, Lang.t("‹ Orqaga"), x + 6, top + 6,
                 inside(mouseX, mouseY, x, top, 54, HEADER_H) ? Theme.TEXT : 0xDDFFFFFF);
-        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal(module.name), x + W / 2, top + 6, Theme.TEXT);
+        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal(Lang.t(module.name)), x + W / 2, top + 6, Theme.TEXT);
         if (module.toggleable()) drawSwitch(ctx, x + W - 28, top + 5, module.isEnabled(), true);
         ctx.fill(x, bodyTop, x + W, bodyBottom + 1, Theme.PANEL_BG);
         ctx.fill(x, bodyBottom + 1, x + W, bodyBottom + 2, accent);
@@ -129,9 +130,9 @@ public class ModuleScreen extends Screen {
         }
 
         String hint;
-        if (listening != null) hint = "§eTugmani bosing §7(Esc - bekor, Backspace - tugmani o'chirish)";
-        else if (hovered != null) hint = "§f" + hovered.desc;
-        else hint = "Esc - orqaga";
+        if (listening != null) hint = Lang.t("§eTugmani bosing §7(Esc - bekor, Backspace - tugmani o'chirish)");
+        else if (hovered != null) hint = "§f" + Lang.t(hovered.desc);
+        else hint = Lang.t("Esc - orqaga");
         ctx.drawCenteredTextWithShadow(textRenderer, Text.literal(hint), width / 2, bodyBottom + 8, Theme.TEXT_DIM);
     }
 
@@ -139,17 +140,17 @@ public class ModuleScreen extends Screen {
         int ty = y + (ROW_H - 8) / 2;
         int right = x + W - 8;
         if (s instanceof Setting.Group) {
-            ctx.drawTextWithShadow(textRenderer, s.name.toUpperCase(), x + 6, y + 5, Theme.accent());
-            int lx = x + 10 + textRenderer.getWidth(s.name.toUpperCase());
+            ctx.drawTextWithShadow(textRenderer, Lang.t(s.name).toUpperCase(), x + 6, y + 5, Theme.accent());
+            int lx = x + 10 + textRenderer.getWidth(Lang.t(s.name).toUpperCase());
             ctx.fill(lx, y + 9, x + W - 6, y + 10, Theme.accent(0x60));
         } else if (s instanceof Setting.Preview p) {
             p.painter.paint(ctx, x + W / 2, y, h);
         } else if (s instanceof Setting.Bool b) {
-            ctx.drawTextWithShadow(textRenderer, s.name, x + 8, ty, Theme.TEXT);
+            ctx.drawTextWithShadow(textRenderer, Lang.t(s.name), x + 8, ty, Theme.TEXT);
             drawSwitch(ctx, right - 18, y + 4, b.get.getAsBoolean(), false);
         } else if (s instanceof Setting.Int n) {
             int v = MathHelper.clamp(n.get.getAsInt(), n.min, n.max);
-            ctx.drawTextWithShadow(textRenderer, s.name, x + 8, y + 3, Theme.TEXT);
+            ctx.drawTextWithShadow(textRenderer, Lang.t(s.name), x + 8, y + 3, Theme.TEXT);
             String val = n.fmt.apply(v);
             ctx.drawTextWithShadow(textRenderer, val, right - textRenderer.getWidth(val), y + 3, Theme.accent());
             int bx = x + 8, bw = W - 16, by = y + 15;
@@ -159,22 +160,22 @@ public class ModuleScreen extends Screen {
             ctx.fill(bx, by, fx, by + 3, accent);
             ctx.fill(fx - 2, by - 2, fx + 2, by + 5, Theme.TEXT);
         } else if (s instanceof Setting.Choice c) {
-            ctx.drawTextWithShadow(textRenderer, s.name, x + 8, ty, Theme.TEXT);
-            String val = "‹ " + c.values[Math.floorMod(c.get.getAsInt(), c.values.length)] + " ›";
+            ctx.drawTextWithShadow(textRenderer, Lang.t(s.name), x + 8, ty, Theme.TEXT);
+            String val = "‹ " + Lang.t(c.values[Math.floorMod(c.get.getAsInt(), c.values.length)]) + " ›";
             ctx.drawTextWithShadow(textRenderer, val, right - textRenderer.getWidth(val), ty, Theme.accent());
         } else if (s instanceof Setting.Key k) {
-            ctx.drawTextWithShadow(textRenderer, s.name, x + 8, ty, Theme.TEXT);
+            ctx.drawTextWithShadow(textRenderer, Lang.t(s.name), x + 8, ty, Theme.TEXT);
             String val = k == listening ? "..." : keyName(k.kb);
             int vw = textRenderer.getWidth(val) + 8;
             ctx.fill(right - vw, y + 2, right, y + h - 2, k == listening ? Theme.accent(0x90) : Theme.WIDGET_BG);
             ctx.drawTextWithShadow(textRenderer, val, right - vw + 4, ty, k == listening ? Theme.TEXT : 0xFFE0E0E0);
         } else if (s instanceof Setting.Items it) {
-            ctx.drawTextWithShadow(textRenderer, s.name, x + 8, ty, Theme.TEXT);
-            String val = it.ids.size() + " ta  ›";
+            ctx.drawTextWithShadow(textRenderer, Lang.t(s.name), x + 8, ty, Theme.TEXT);
+            String val = it.ids.size() + Lang.t(" ta  ›");
             ctx.drawTextWithShadow(textRenderer, val, right - textRenderer.getWidth(val), ty, Theme.accent());
         } else if (s instanceof Setting.Action) {
             ctx.fill(x + 8, y + 2, x + W - 8, y + h - 2, Theme.WIDGET_BG);
-            ctx.drawCenteredTextWithShadow(textRenderer, Text.literal(s.name), x + W / 2, ty, Theme.TEXT);
+            ctx.drawCenteredTextWithShadow(textRenderer, Text.literal(Lang.t(s.name)), x + W / 2, ty, Theme.TEXT);
         }
     }
 
@@ -186,7 +187,7 @@ public class ModuleScreen extends Screen {
     }
 
     private static String keyName(KeyBinding kb) {
-        return kb.isUnbound() ? "Yo'q" : kb.getBoundKeyLocalizedText().getString();
+        return kb.isUnbound() ? Lang.t("Yo'q") : kb.getBoundKeyLocalizedText().getString();
     }
 
     private static boolean inside(double mx, double my, int x, int y, int w, int h) {
@@ -229,7 +230,7 @@ public class ModuleScreen extends Screen {
                 if (button == 1) bind(k.kb, InputUtil.UNKNOWN_KEY);
                 else listening = k;
             } else if (s instanceof Setting.Items it) {
-                client.setScreen(new ItemPickerScreen(it.name, it.ids, this));
+                client.setScreen(new ItemPickerScreen(Lang.t(it.name), it.ids, this));
             } else if (s instanceof Setting.Action a) {
                 a.run.run();
             } else {

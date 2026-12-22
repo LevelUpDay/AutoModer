@@ -1,5 +1,6 @@
 package uz.autocobweb;
 
+import uz.spearlunger.Lang;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
@@ -270,7 +271,7 @@ public class CobwebController {
             Placement pl = null;
             int still = stillFor.getOrDefault(e.getUuid(), 0);
             if (cfg.trapStill && still >= cfg.stillTicks && e.isOnGround()) {
-                pl = placement(w, p, feetOf(e), reach, "Turibdi", e.getUuid(), current);
+                pl = placement(w, p, feetOf(e), reach, Lang.t("Turibdi"), e.getUuid(), current);
             }
             if (pl == null && cfg.trapApproach && d <= cfg.approachDist + 1) {
                 pl = approach(w, p, e, reach, cfg, current);
@@ -320,7 +321,7 @@ public class CobwebController {
             if (w.getBlockState(g).isSideSolidFullSquare(w, g, Direction.UP)) { ground = g; break; }
         }
         if (ground == null) return null;
-        return placement(w, p, ground.up(), reach, e.isOnGround() ? "Kelyapti" : "Sakrab kelyapti",
+        return placement(w, p, ground.up(), reach, e.isOnGround() ? Lang.t("Kelyapti") : Lang.t("Sakrab kelyapti"),
                 e.getUuid(), current);
     }
 

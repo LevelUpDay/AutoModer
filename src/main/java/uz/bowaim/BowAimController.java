@@ -1,5 +1,6 @@
 package uz.bowaim;
 
+import uz.spearlunger.Lang;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
@@ -282,6 +283,6 @@ public class BowAimController {
     public String hudLine(MinecraftClient c) {
         BowAimConfig cfg = BowAimConfig.get();
         if (c.player == null || !cfg.enabled || !cfg.hud || target == null) return null;
-        return String.format((ready ? "§a● OTING: " : "§cAim: ") + "§f%s §7(%.1f m)", target.getName().getString(), targetDist);
+        return String.format((ready ? Lang.t("§a● OTING: ") : "§cAim: ") + "§f%s §7(%.1f m)", target.getName().getString(), targetDist);
     }
 }

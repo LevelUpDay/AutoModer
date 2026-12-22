@@ -1,5 +1,6 @@
 package uz.spearlunger.gui;
 
+import uz.spearlunger.Lang;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -131,7 +132,7 @@ public class ClickGuiScreen extends Screen {
             if (m.isEnabled()) on++;
         }
         ctx.drawTextWithShadow(textRenderer, tab.title, listX(), y + 9, Theme.TEXT);
-        String count = on + "/" + all + " yoqilgan";
+        String count = on + "/" + all + Lang.t(" yoqilgan");
         ctx.drawTextWithShadow(textRenderer, count, listX() + listW() - textRenderer.getWidth(count), y + 9, Theme.TEXT_DIM);
         ctx.fill(listX(), y + HEADER_H, listX() + listW(), y + HEADER_H + 1, 0x30FFFFFF);
 
@@ -161,8 +162,8 @@ public class ClickGuiScreen extends Screen {
             ctx.fill(x + w - 6, barY, x + w - 3, barY + barH, Theme.accent(0xCC));
         }
 
-        if (tip == null) tip = hovered != null ? hovered.desc
-                : "Chap: yoqish/o'chirish  •  O'ng: sozlamalar  •  O'rta: tugma berish";
+        if (tip == null) tip = hovered != null ? Lang.t(hovered.desc)
+                : Lang.t("Chap: yoqish/o'chirish  •  O'ng: sozlamalar  •  O'rta: tugma berish");
         // uzun izoh ikki qatorga bo'linadi
         int ty = y + h + 7;
         for (var line : textRenderer.wrapLines(Text.literal(tip), Math.min(width - 16, 460))) {
@@ -213,9 +214,9 @@ public class ClickGuiScreen extends Screen {
                 right -= kw + 4;
             }
         }
-        ctx.drawTextWithShadow(textRenderer, m.name, x + 9, y + 4, on || !m.toggleable() ? Theme.TEXT : Theme.TEXT_OFF);
+        ctx.drawTextWithShadow(textRenderer, Lang.t(m.name), x + 9, y + 4, on || !m.toggleable() ? Theme.TEXT : Theme.TEXT_OFF);
         int room = right - x - 13;
-        String desc = m.desc;
+        String desc = Lang.t(m.desc);
         if (textRenderer.getWidth(desc) > room) desc = textRenderer.trimToWidth(desc, room - 6).stripTrailing() + "...";
         ctx.drawTextWithShadow(textRenderer, desc, x + 9, y + 15, Theme.TEXT_DIM);
     }
@@ -226,13 +227,13 @@ public class ClickGuiScreen extends Screen {
     private String drawProfile(DrawContext ctx, int mouseX, int mouseY) {
         int x = left() + 6, y = profileY();
         boolean plus = inside(mouseX, mouseY, x, y, 14, 14), name = inside(mouseX, mouseY, x + 17, y, SIDE_W - 29, 14);
-        ctx.drawTextWithShadow(textRenderer, "Profil", x + 1, y - 11, Theme.TEXT_DIM);
+        ctx.drawTextWithShadow(textRenderer, Lang.t("Profil"), x + 1, y - 11, Theme.TEXT_DIM);
         ctx.fill(x, y, x + 14, y + 14, plus ? Theme.accent() : Theme.WIDGET_BG);
         ctx.drawCenteredTextWithShadow(textRenderer, "+", x + 7, y + 3, Theme.TEXT);
         ctx.fill(x + 17, y, x + SIDE_W - 12, y + 14, name ? Theme.accent(0x88) : Theme.WIDGET_BG);
-        String label = textRenderer.trimToWidth(Modules.activeProfile(), SIDE_W - 35);
+        String label = textRenderer.trimToWidth(Lang.t(Modules.activeProfile()), SIDE_W - 35);
         ctx.drawTextWithShadow(textRenderer, label, x + 21, y + 3, Theme.TEXT);
-        return plus ? "Yangi profil yaratish" : name ? "Chap: keyingi profil  •  O'ng: oldingi profil" : null;
+        return plus ? Lang.t("Yangi profil yaratish") : name ? Lang.t("Chap: keyingi profil  •  O'ng: oldingi profil") : null;
     }
 
     // ------------------------------------------------------------ sichqoncha

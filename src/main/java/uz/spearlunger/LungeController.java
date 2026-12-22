@@ -107,7 +107,7 @@ public class LungeController {
 
         if (mode == Mode.TARGET) {
             if (xPressed) {
-                stop(client, player, "§eX: bekor qilindi.");
+                stop(client, player, Lang.t("§eX: bekor qilindi."));
                 return;
             }
             String done = chase.tick(client, player);
@@ -126,7 +126,7 @@ public class LungeController {
                 sinceReady = 0;
                 lastWarn = null;
                 if (Grip.find(player, LungeController::lungeScore, true) < 0) {
-                    say(player, "§cLunge enchantli (yaroqli) nayza topilmadi - hotbar'da ham, inventarda ham yo'q.");
+                    say(player, Lang.t("§cLunge enchantli (yaroqli) nayza topilmadi - hotbar'da ham, inventarda ham yo'q."));
                     stop(client, player, null);
                     mode = Mode.HOLD;   // tugma qo'yib yuborilguncha qayta yozmaymiz
                     return;
@@ -153,7 +153,7 @@ public class LungeController {
         } else if (rMode == 2) {
             if (presses % 2 == 1) {
                 toggled = !toggled;
-                player.sendMessage(Text.literal(toggled ? "§aAuto Lunge: ON §7(yana bossangiz o'chadi)" : "§cAuto Lunge: OFF"), true);
+                player.sendMessage(Text.literal(toggled ? Lang.t("§aAuto Lunge: ON §7(yana bossangiz o'chadi)") : "§cAuto Lunge: OFF"), true);
             }
         } else {
             toggled = false;
@@ -235,7 +235,7 @@ public class LungeController {
         int rest = restSlot(player, spear, second);
         select(player, rest);
         if (lastWarn == null && slowsAttack(player.getInventory().getStack(rest))) {
-            player.sendMessage(Text.literal("§eLunge: hotbar'da bo'sh slot (yoki oddiy blok) kerak - cooldown skip uchun."), true);
+            player.sendMessage(Text.literal(Lang.t("§eLunge: hotbar'da bo'sh slot (yoki oddiy blok) kerak - cooldown skip uchun.")), true);
         }
         return false;
     }
@@ -315,7 +315,7 @@ public class LungeController {
         eatTicks = 0;
         select(player, slot);
         client.options.useKey.setPressed(true);
-        player.sendMessage(Text.literal("§6Auto Lunge: ovqat yeyapman..."), true);
+        player.sendMessage(Text.literal(Lang.t("§6Auto Lunge: ovqat yeyapman...")), true);
     }
 
     private void tickEat(MinecraftClient client, ClientPlayerEntity player) {
@@ -357,12 +357,12 @@ public class LungeController {
         pending = linger = 0;
         LivingEntity t = findTarget(client, player);
         if (t == null) {
-            say(player, "§cX: atrofda (" + cfg.rangeHorizontal + "x" + cfg.rangeVertical
-                    + " blok) mos nishon topilmadi.");
+            say(player, Lang.t("§cX: atrofda (") + cfg.rangeHorizontal + "x" + cfg.rangeVertical
+                    + Lang.t(" blok) mos nishon topilmadi."));
             return;
         }
         if (Grip.find(player, LungeController::lungeScore, true) < 0) {
-            say(player, "§cLunge enchantli (yaroqli) nayza topilmadi - hotbar'da ham, inventarda ham yo'q.");
+            say(player, Lang.t("§cLunge enchantli (yaroqli) nayza topilmadi - hotbar'da ham, inventarda ham yo'q."));
             return;
         }
         mode = Mode.TARGET;
@@ -370,7 +370,7 @@ public class LungeController {
         lunges = 0;
         lastWarn = null;
         chase.start(player, t);
-        say(player, "§aX: nishon — " + t.getName().getString());
+        say(player, Lang.t("§aX: nishon — ") + t.getName().getString());
     }
 
     // ------------------------------------------------------------ lunge
@@ -413,14 +413,14 @@ public class LungeController {
 
     /** Lunge ishlamaydigan holatlar (enchantment talablari + ochlik/durability limiti). */
     private String blockedReason(ClientPlayerEntity player, ItemStack stack) {
-        if (player.hasVehicle()) return "§eLunge: minib turganda ishlamaydi.";
-        if (player.isGliding()) return "§eLunge: elytra bilan uchayotganda ishlamaydi.";
-        if (player.isTouchingWater()) return "§eLunge: suvda ishlamaydi.";
+        if (player.hasVehicle()) return Lang.t("§eLunge: minib turganda ishlamaydi.");
+        if (player.isGliding()) return Lang.t("§eLunge: elytra bilan uchayotganda ishlamaydi.");
+        if (player.isTouchingWater()) return Lang.t("§eLunge: suvda ishlamaydi.");
         if (hungerLow(player)) {
-            return "§eLunge: ochlik " + player.getHungerManager().getFoodLevel() + " < " + Config.get().minFood
-                    + (Config.get().autoEat && mode == Mode.HOLD ? " va hotbar'da ovqat yo'q." : ".");
+            return Lang.t("§eLunge: ochlik ") + player.getHungerManager().getFoodLevel() + " < " + Config.get().minFood
+                    + (Config.get().autoEat && mode == Mode.HOLD ? Lang.t(" va hotbar'da ovqat yo'q.") : ".");
         }
-        if (lowDurability(stack)) return "§eLunge: nayza buzilishiga oz qoldi.";
+        if (lowDurability(stack)) return Lang.t("§eLunge: nayza buzilishiga oz qoldi.");
         return null;
     }
 
@@ -460,13 +460,13 @@ public class LungeController {
         StringBuilder sb = new StringBuilder("§bLunge ");
         if (spear) {
             float prog = p.getAttackCooldownProgress(0.0f);
-            sb.append(prog >= 1.0f ? "§aTAYYOR" : "§e" + (int) (prog * 100) + "%");
+            sb.append(prog >= 1.0f ? Lang.t("§aTAYYOR") : "§e" + (int) (prog * 100) + "%");
             if (st.isDamageable()) sb.append(" §7| Dur: ").append(st.getMaxDamage() - st.getDamage());
         } else {
             sb.append("§7-");
         }
-        sb.append(" §7| Ochlik: ").append(p.getHungerManager().getFoodLevel());
-        if (mode == Mode.HOLD) sb.append(eating ? " §7| §6Yeyapti" : " §7| §aR ON");
+        sb.append(Lang.t(" §7| Ochlik: ")).append(p.getHungerManager().getFoodLevel());
+        if (mode == Mode.HOLD) sb.append(eating ? Lang.t(" §7| §6Yeyapti") : " §7| §aR ON");
         if (mode == Mode.TARGET && chase.target() != null) {
             sb.append(" §7| §cX: ").append(chase.target().getName().getString()).append(" §7").append(chase.status);
         }

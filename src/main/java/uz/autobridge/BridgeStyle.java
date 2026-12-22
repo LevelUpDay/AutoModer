@@ -10,7 +10,7 @@ public enum BridgeStyle {
     BREEZY("Breezily", "To'g'ri orqaga yurib, A va D ni almashtirib bosadi (shiftsiz)"),
     WITCHLY("Witchly", "Biroz qiyshiq qarab yuradi, tasodifiy to'xtab va shift bosib turadi - odamga eng o'xshashi"),
     ANDROMEDA("Moonwalk", "To'g'ri orqaga, shiftsiz va sakramasdan yuradi"),
-    JUMP("Telly", "Oldinga yugurib sakraydi, havoda orqaga burilib 3 tacha blok qo'yadi - eng tezi, xavfi ham ko'proq");
+    JUMP("Telly", "Oldinga yugurib sakraydi, havoda orqaga burilib blok qo'yadi - eng chiroyli, lekin xavfi ko'proq");
 
     public final String title;
     public final String desc;

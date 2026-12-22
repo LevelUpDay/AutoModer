@@ -1,5 +1,6 @@
 package uz.autopvp;
 
+import uz.spearlunger.Lang;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -77,7 +78,7 @@ public class PvpController {
 
         target = pick(c, p, cfg);
         if (target == null) {
-            status = "nishon yo'q";
+            status = Lang.t("nishon yo'q");
             lastTargetPos = null;
             if (phase != Phase.EAT && phase != Phase.CRUISE) phase = Phase.GROUND;
             if (phase == Phase.CRUISE && !p.isGliding()) phase = Phase.GROUND;
@@ -144,7 +145,7 @@ public class PvpController {
         float yaw = Rotations.yawTo(p.getEntityPos(), t.getEntityPos());
         boolean grounded = p.isOnGround();
         double reach = cfg.reachTenths / 10.0;
-        status = String.format("jang %.0fm", d);
+        status = String.format(Lang.t("jang %.0fm"), d);
 
         // ---- tushayotganda mace (tabiiy sakrash/yiqilishda ham) ----
         int mace = cfg.mace ? maceSlot(p, t) : -1;
@@ -175,7 +176,7 @@ public class PvpController {
                 && ready(p, Items.WIND_CHARGE) && mace >= 0 && !PearlBoostClient.CONTROLLER.busy()) {
             if (PearlBoostClient.CONTROLLER.launch(c, p, yaw, -65.0f)) {
                 pearlFrom = p.getEntityPos();
-                say(p, "§dAuto PvP: pearl bilan tepaga");
+                say(p, Lang.t("§dAuto PvP: pearl bilan tepaga"));
                 set(Phase.PEARL_UP);
                 return;
             }
@@ -203,7 +204,7 @@ public class PvpController {
                 p.swingHand(Hand.MAIN_HAND);
                 status = "lunge";
             } else {
-                status = "lunge kutish";
+                status = Lang.t("lunge kutish");
             }
             return;
         }
@@ -215,7 +216,7 @@ public class PvpController {
                 if (grounded && p.horizontalCollision) p.jump();
             }
         }
-        status = "yaqinlashish";
+        status = Lang.t("yaqinlashish");
     }
 
     private static boolean canFly(ClientPlayerEntity p, PvpConfig cfg) {
@@ -225,7 +226,7 @@ public class PvpController {
 
     // ------------------------------------------------------------ uchish
     private void takeoff(MinecraftClient c, ClientPlayerEntity p, PvpConfig cfg) {
-        status = "ko'tarilish";
+        status = Lang.t("ko'tarilish");
         if (phaseTicks > 40 || p.isTouchingWater()) {
             flyBan = 100;
             set(Phase.GROUND);
@@ -294,7 +295,7 @@ public class PvpController {
             yaw = Rotations.yawTo(pos, lead);
             pitch = -50.0f;
             boost = true;
-            status = "ko'tarilish";
+            status = Lang.t("ko'tarilish");
         } else if (hd > diveDist) {
             Vec3d dir = new Vec3d(lead.x - pos.x, 0, lead.z - pos.z).normalize();
             double desired = Math.max(t.getY() + cfg.attackHeight,
@@ -307,7 +308,7 @@ public class PvpController {
                 pitch = -55.0f;
                 boost = true;
             }
-            status = String.format("uchish %.0fm, +%.0f", hd, alt);
+            status = String.format(Lang.t("uchish %.0fm, +%.0f"), hd, alt);
         } else {
             Vec3d eye = p.getEyePos();
             yaw = Rotations.yawTo(eye, lead);
@@ -315,7 +316,7 @@ public class PvpController {
             Vec3d to = lead.subtract(pos.add(0, 0.9, 0));
             double eta = to.length() / speed;
             int leadT = cfg.unequipLead + (int) Math.round(Math.max(0, speed - 1.0) * 2);
-            status = String.format("sho'ng'ish %.0f tick", eta);
+            status = String.format(Lang.t("sho'ng'ish %.0f tick"), eta);
             if (eta <= leadT && v.normalize().dotProduct(to.normalize()) >= 0.5) {
                 ElytraHelper.unequipElytra(c, p);
                 hitThisFall = false;
@@ -330,7 +331,7 @@ public class PvpController {
     // ------------------------------------------------------------ tushib urish
     private void fallHit(MinecraftClient c, ClientPlayerEntity p, PvpConfig cfg, boolean user) {
         LivingEntity t = target;
-        status = String.format("tushish %.1f", p.fallDistance);
+        status = String.format(Lang.t("tushish %.1f"), p.fallDistance);
         if (p.isGliding()) {
             set(Phase.CRUISE);
             return;
@@ -384,7 +385,7 @@ public class PvpController {
         if (!box.contains(eye) && box.raycast(eye, eye.add(p.getRotationVector().multiply(4))).isEmpty()) return false;
         c.interactionManager.attackEntity(p, t);
         p.swingHand(Hand.MAIN_HAND);
-        last = String.format("%s %.1f", stun ? "bolta (qalqon)" : p.getMainHandStack().isOf(Items.MACE) ? "mace" : "zarba",
+        last = String.format("%s %.1f", stun ? Lang.t("bolta (qalqon)") : p.getMainHandStack().isOf(Items.MACE) ? "mace" : Lang.t("zarba"),
                 p.fallDistance);
         return !stun;
     }
@@ -402,9 +403,9 @@ public class PvpController {
             if (aimed && lungeReady(c, p, cfg)) {
                 c.interactionManager.attackWithPiercingWeapon(p.getMainHandStack().get(DataComponentTypes.PIERCING_WEAPON));
                 p.swingHand(Hand.MAIN_HAND);
-                status = "nayza jab";
+                status = Lang.t("nayza jab");
             } else {
-                status = "nayza kutish";
+                status = Lang.t("nayza kutish");
             }
             return;
         }
@@ -415,13 +416,13 @@ public class PvpController {
         if (weapon < 0) return;
         if (p.getInventory().getSelectedSlot() != weapon) {
             InvHelper.select(p, weapon);
-            status = "qurol";
+            status = Lang.t("qurol");
             return;
         }
         if (aimed && p.getAttackCooldownProgress(0.5f) >= 0.92f) {
             c.interactionManager.attackEntity(p, t);
             p.swingHand(Hand.MAIN_HAND);
-            status = shieldUp ? "bolta (qalqon)" : "urish";
+            status = shieldUp ? Lang.t("bolta (qalqon)") : Lang.t("urish");
         }
     }
 
@@ -443,7 +444,7 @@ public class PvpController {
             Vec3d spot = p.getEntityPos().add(away.normalize().multiply(cfg.retreatDist));
             int gy = ElytraHelper.groundY(c.world, spot.x, spot.z);
             if (PearlHelper.throwAt(c, p, new Vec3d(spot.x, gy, spot.z))) {
-                say(p, "§eAuto PvP: qochib ovqat yeyapmiz");
+                say(p, Lang.t("§eAuto PvP: qochib ovqat yeyapmiz"));
             }
         }
         eatCount = -1;
@@ -451,7 +452,7 @@ public class PvpController {
     }
 
     private void eat(MinecraftClient c, ClientPlayerEntity p, PvpConfig cfg) {
-        status = "ovqat";
+        status = Lang.t("ovqat");
         int slot = foodSlot(p);
         ItemStack s = slot >= 0 ? p.getInventory().getStack(slot) : ItemStack.EMPTY;
         boolean eaten = eatCount >= 0 && (slot < 0 || s.getCount() < eatCount);

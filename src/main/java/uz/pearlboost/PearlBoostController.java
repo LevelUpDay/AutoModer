@@ -1,5 +1,6 @@
 package uz.pearlboost;
 
+import uz.spearlunger.Lang;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
@@ -74,7 +75,7 @@ public class PearlBoostController {
 
         if (pressed) {
             if (phase != Phase.IDLE) {
-                finish(c, p, "§ePearl Boost: bekor qilindi");
+                finish(c, p, Lang.t("§ePearl Boost: bekor qilindi"));
                 return;
             }
             if (cfg.enabled) begin(c, p, null, switch (Math.floorMod(cfg.direction, 3)) {
@@ -108,11 +109,11 @@ public class PearlBoostController {
         PearlBoostConfig cfg = PearlBoostConfig.get();
         originalSlot = p.getInventory().getSelectedSlot();
         int pearlSlot = slot(c, p, Items.ENDER_PEARL, cfg);
-        if (pearlSlot < 0) { finish(c, p, "§cPearl Boost: ender pearl yo'q"); return; }
+        if (pearlSlot < 0) { finish(c, p, Lang.t("§cPearl Boost: ender pearl yo'q")); return; }
         int windSlot = slot(c, p, Items.WIND_CHARGE, cfg);
-        if (windSlot < 0) { finish(c, p, "§cPearl Boost: wind charge yo'q"); return; }
+        if (windSlot < 0) { finish(c, p, Lang.t("§cPearl Boost: wind charge yo'q")); return; }
         if (p.getItemCooldownManager().isCoolingDown(p.getInventory().getStack(pearlSlot))) {
-            finish(c, p, "§ePearl Boost: pearl cooldown'da");
+            finish(c, p, Lang.t("§ePearl Boost: pearl cooldown'da"));
             return;
         }
         launchYaw = yaw;
@@ -125,10 +126,10 @@ public class PearlBoostController {
 
     /** Pearl hotbar'da tanlangan - keyingi tickda otamiz. */
     private void tickPrep(MinecraftClient c, ClientPlayerEntity p, PearlBoostConfig cfg) {
-        if (++ticks > 20) { finish(c, p, "§ePearl Boost: pearl tanlanmadi"); return; }
+        if (++ticks > 20) { finish(c, p, Lang.t("§ePearl Boost: pearl tanlanmadi")); return; }
         if (!p.getMainHandStack().isOf(Items.ENDER_PEARL)) {
             int s = slot(c, p, Items.ENDER_PEARL, cfg);
-            if (s < 0) { finish(c, p, "§cPearl Boost: ender pearl yo'q"); return; }
+            if (s < 0) { finish(c, p, Lang.t("§cPearl Boost: ender pearl yo'q")); return; }
             InvHelper.select(p, s);
             return;
         }
@@ -156,7 +157,7 @@ public class PearlBoostController {
         // wind charge'ni oldindan qo'lga olamiz (odamdek) - otish paytida slot almashtirilmaydi
         if (!p.getMainHandStack().isOf(Items.WIND_CHARGE)) {
             int ws = slot(c, p, Items.WIND_CHARGE, cfg);
-            if (ws < 0) { finish(c, p, "§cPearl Boost: wind charge yo'q"); return; }
+            if (ws < 0) { finish(c, p, Lang.t("§cPearl Boost: wind charge yo'q")); return; }
             InvHelper.select(p, ws);
             heldTicks = 0;
         } else {
@@ -167,11 +168,11 @@ public class PearlBoostController {
             if (pearl != null) { finish(c, p, null); return; }   // allaqachon tushdi
             pearl = findOwnPearl(c.world, p);
             if (pearl == null) {
-                if (ticks > 40) finish(c, p, "§ePearl Boost: pearl ko'rinmadi");
+                if (ticks > 40) finish(c, p, Lang.t("§ePearl Boost: pearl ko'rinmadi"));
                 return;
             }
         }
-        if (sinceThrow > 200) { finish(c, p, "§ePearl Boost: vaqt tugadi"); return; }
+        if (sinceThrow > 200) { finish(c, p, Lang.t("§ePearl Boost: vaqt tugadi")); return; }
         if (heldTicks < 1) return;   // shu tickda tanlandi - otish keyingi tickda
         if (p.getItemCooldownManager().isCoolingDown(p.getMainHandStack())) return;
 
@@ -220,7 +221,7 @@ public class PearlBoostController {
         shots++;
         fireAt = -1;
         shotHeight = now.height;
-        say(p, String.format("§bPearl Boost: wind charge (+%.0f blok, %.0f%%)", now.height, now.chance * 100));
+        say(p, String.format(Lang.t("§bPearl Boost: wind charge (+%.0f blok, %.0f%%)"), now.height, now.chance * 100));
         checkTicks = now.k + lat + 3;
         phase = Phase.WAIT_HIT;
     }
@@ -312,7 +313,7 @@ public class PearlBoostController {
     /** Wind charge otilgandan keyin: pearl hali ham uchib yursa - tegmadi. */
     private void tickCheckHit(MinecraftClient c, ClientPlayerEntity p) {
         if (pearl == null || pearl.isRemoved()) {
-            finish(c, p, checkTicks > -2 ? String.format("§aPearl Boost: tegdi, +%.0f blok", shotHeight) : null);
+            finish(c, p, checkTicks > -2 ? String.format(Lang.t("§aPearl Boost: tegdi, +%.0f blok"), shotHeight) : null);
             return;
         }
         if (checkTicks-- > 0) return;
@@ -320,7 +321,7 @@ public class PearlBoostController {
             phase = Phase.WAIT_PEARL;
             return;
         }
-        finish(c, p, "§cPearl Boost: wind charge tegmadi");
+        finish(c, p, Lang.t("§cPearl Boost: wind charge tegmadi"));
     }
 
     // ------------------------------------------------------------ yordamchilar

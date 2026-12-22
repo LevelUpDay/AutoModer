@@ -1,5 +1,6 @@
 package uz.automace;
 
+import uz.spearlunger.Lang;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
@@ -104,10 +105,10 @@ public class MaceController {
         double reach = cfg.reachTenths / 10.0;
         if (heldTicks < HOLD_TICKS || cooldown > 0 || p.isUsingItem() || !lookingAt(p, t, reach)
                 || p.getEyePos().distanceTo(closest(t, p.getEyePos())) > reach
-                || cfg.timing == 0 && !lastChance(c.world, p, t, reach)) return;
+                || p.isGliding() || cfg.timing == 0 && p.getVelocity().horizontalLength() < 0.3 && !lastChance(c.world, p, t, reach)) return;
         c.interactionManager.attackEntity(p, t);
         p.swingHand(Hand.MAIN_HAND);
-        last = String.format("%s %.1f blok", t.getName().getString(), p.fallDistance);
+        last = String.format(Lang.t("%s %.1f blok"), t.getName().getString(), p.fallDistance);
         cooldown = Math.max(1, cfg.delay);
         armedTicks = 0;   // keyingi tickda eski slotga qaytish boshlanadi
     }
@@ -201,7 +202,7 @@ public class MaceController {
             if (ours) InvHelper.select(p, original);
             returnSlot = -1;
             yielded = true;
-            last = "qalqon - clutch";
+            last = Lang.t("qalqon - clutch");
             return;
         }
         if (cfg.autoSwitch && blocking && cfg.axeShield && !axeDone && axe(p) < 0 && cfg.axeFromInventory
@@ -235,9 +236,9 @@ public class MaceController {
         p.swingHand(Hand.MAIN_HAND);
         hitDone = true;
         last = switch (w) {
-            case AXE -> "bolta (qalqon)";
-            case SWORD -> "qilich";
-            default -> String.format("%s %.1f blok", target.getName().getString(), p.fallDistance);
+            case AXE -> Lang.t("bolta (qalqon)");
+            case SWORD -> Lang.t("qilich");
+            default -> String.format(Lang.t("%s %.1f blok"), target.getName().getString(), p.fallDistance);
         };
         if (cfg.messages) p.sendMessage(Text.literal("§6Auto Mace: " + last), true);
         if (w == Weapon.AXE) axeDone = true;
@@ -340,8 +341,10 @@ public class MaceController {
     }
 
     private static void aimAt(ClientPlayerEntity p, LivingEntity t) {
-        Vec3d eye = p.getEyePos(), center = t.getBoundingBox().getCenter();
-        SmoothLook.towards(p, Rotations.yawTo(eye, center), Rotations.pitchTo(eye, center), 45f);
+        // keyingi tickda kim qayerda bo'ladi: tez o'tib ketayotganda kamera orqada qolmasin
+        Vec3d eye = p.getEyePos().add(p.getVelocity());
+        Vec3d center = t.getBoundingBox().getCenter().add(t.getX() - t.lastX, t.getY() - t.lastY, t.getZ() - t.lastZ);
+        SmoothLook.exact(p, Rotations.yawTo(eye, center), Rotations.pitchTo(eye, center), 60f);
     }
 
     private static boolean lookingAt(ClientPlayerEntity p, LivingEntity t, double reach) {
@@ -517,8 +520,8 @@ public class MaceController {
         ClientPlayerEntity p = c.player;
         if (p == null || !cfg.enabled || !cfg.hud) return null;
         if (!p.isOnGround() && p.fallDistance >= cfg.minFall) {
-            return String.format("§6Mace: §f%.1f blok tushish", p.fallDistance);
+            return String.format(Lang.t("§6Mace: §f%.1f blok tushish"), p.fallDistance);
         }
-        return last == null ? null : "§6Mace: §7oxirgi - " + last;
+        return last == null ? null : Lang.t("§6Mace: §7oxirgi - ") + last;
     }
 }

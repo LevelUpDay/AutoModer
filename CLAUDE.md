@@ -1,12 +1,16 @@
 # Loyiha qoidalari
 
 - Minecraft 1.21.11 Fabric client mod (Yarn mappings). Qismlar: `uz.spearlunger` (Auto Lunge, anti-cheat, ClickGUI `uz.spearlunger.gui` — yangi modul shu yerda `Modules`ga qo'shiladi, umumiy pearl-ballistika `uz.spearlunger.PearlHelper`), `uz.autotnt` (Auto TNT Cart),
-  `uz.autoelytra` (Auto Elytra), `uz.autocobweb` (Auto Cobweb), `uz.autobridge` (Auto Bridge), `uz.bowaim` (Bow Aim), `uz.aimassist` (Aim Assist — pritselga eng yaqin o'yinchi ortidan kadrma-kadr burilish, chalg'ish, o'zi sakrab faqat crit urish), `uz.autototem` (Auto Totem), `uz.fastplace` (Fast Place),
+  `uz.autoelytra` (Auto Elytra), `uz.autocobweb` (Auto Cobweb), `uz.autobridge` (Auto Bridge — orqaga yurib haqiqiy pritsel bilan qo'yadi; uslublar `BridgeStyle`da, yerda keyingi qadamda tayanch bo'lmasa har doim shift), `uz.autotrident` (Auto Trident — Riptide + mace, Loyalty otish), `uz.bowaim` (Bow Aim), `uz.aimassist` (Aim Assist — pritselga eng yaqin o'yinchi ortidan kadrma-kadr burilish, chalg'ish, o'zi sakrab faqat crit urish), `uz.autototem` (Auto Totem), `uz.fastplace` (Fast Place),
   `uz.cheststealer` (Chest Stealer), `uz.autovault` (Auto Vault — vault'da tanlangan item ko'ringanda kalit tiqish), `uz.nametags` (Nametags+ — yurakcha, zirh/qo'l, nik; yerdagi tanlangan itemlar nomi), `uz.autoclutch` (Auto Clutch), `uz.autopvp` (Auto PvP — to'liq avtomatik jang: yerda qilich/bolta/nayza/mace, elytra bilan uchib-sho'ng'ish, ovqat va totem o'zi; eski "Elytra PvP" shu modulga birlashtirilgan), `uz.norender` (NoRender — olov/tuman/qorayish/yomg'ir/zarrachalar; olov bloki `FireModel` orqali kichrayadi), `uz.pearltracker` (Pearl Tracker), `uz.pearlboost` (Pearl Boost), `uz.automace` (Auto Mace — tushayotganda kombo: spear → qilich/bolta → mace; eski "Fall Combo" shu modulga birlashtirilgan), `uz.crystalhud` (Crystal HUD); elytra/firework yordamchilari `uz.spearlunger.ElytraHelper`.
   Kamerani silliq (kadrma-kadr) burish: `uz.spearlunger.SmoothLook`; nishon t tickdan keyin qayerda bo'lishi (ping bilan): `uz.spearlunger.TargetMotion`.
   `uz.playerchase` (Player Chase — yoqilsa o'yinchiga yetib boradi: elytra + mace yoki oldindan hisoblangan pearl, keyin o'zi o'chadi).
   `uz.quickclick` (Quick Click — qo'ldagi narsa + o'ng/chap tugma = boshqa narsa; yangi bog'lash faqat `Bind.ALL` jadvaliga qo'shiladi).
   Narsani odamdek qo'lga olish (hotbar yoki E, kutish, joyiga qaytarish): `uz.spearlunger.Grip`; X nishonga lunge: `uz.spearlunger.LungeTarget`.
+  Til: koddagi matn o'zbekcha (kalit), inglizchasi `assets/automod/translations/en.json`; standart til - English. Yangi matn qo'shilsa
+  en.json'ga tarjimasi ham yoziladi; ekran xabari/HUD/qiymat matnlari `Lang.t("...")` bilan (sozlama nomi va izohi o'zi tarjima bo'ladi).
+  Kamera qayerga qarashidan qat'i nazar yurish: `uz.spearlunger.Steer`; aniq shu tickda qarab bo'lish: `SmoothLook.exact`.
+  Boshqa modul uchun mace zarbasi: `AutoMaceClient.CONTROLLER.arm(target, ticks)` (mace'ni oldin ko'rinib tanlaydi).
   ClickGUI bo'limlari: PvP, Movement, Render (Client guruhi Render ichida).
   Inventar <-> hotbar almashtirish faqat `uz.spearlunger.InvHelper.swap` orqali (inventarni ochib-yopadi).
   Dunyo nuqtasini ekranga o'tkazish: `uz.spearlunger.Projector` (haqiqiy render matritsasi).

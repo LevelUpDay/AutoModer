@@ -29,6 +29,7 @@ import net.minecraft.world.World;
 import uz.automace.AutoMaceClient;
 import uz.spearlunger.Config;
 import uz.spearlunger.InvHelper;
+import uz.spearlunger.Lang;
 import uz.spearlunger.Rotations;
 import uz.spearlunger.UseHelper;
 
@@ -292,7 +293,7 @@ public class ClutchController {
     private void used(ClientPlayerEntity p, ClutchConfig cfg) {
         doneThisFall = true;
         windTop = Double.NEGATIVE_INFINITY;
-        if (cfg.messages) p.sendMessage(Text.literal("§bAuto Clutch: " + option.name), true);
+        if (cfg.messages) p.sendMessage(Text.literal("§bAuto Clutch: " + Lang.t(option.name)), true);
     }
 
     /** Ichiga kirib bo'ladigan narsa - o'zimiz turgan katakka ham qo'yiladi. */

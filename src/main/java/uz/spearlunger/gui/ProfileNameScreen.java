@@ -1,5 +1,6 @@
 package uz.spearlunger.gui;
 
+import uz.spearlunger.Lang;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
@@ -13,14 +14,14 @@ public class ProfileNameScreen extends Screen {
     private TextFieldWidget field;
 
     public ProfileNameScreen(Screen parent) {
-        super(Text.literal("Yangi profil"));
+        super(Text.literal(Lang.t("Yangi profil")));
         this.parent = parent;
     }
 
     @Override
     protected void init() {
-        field = new TextFieldWidget(textRenderer, width / 2 - 100, height / 2 - 10, 200, 20, Text.literal("Nomi"));
-        field.setPlaceholder(Text.literal("§7Masalan: Bedwars, PvP..."));
+        field = new TextFieldWidget(textRenderer, width / 2 - 100, height / 2 - 10, 200, 20, Text.literal(Lang.t("Nomi")));
+        field.setPlaceholder(Text.literal(Lang.t("§7Masalan: Bedwars, PvP...")));
         field.setMaxLength(24);
         addDrawableChild(field);
         setInitialFocus(field);
@@ -29,9 +30,9 @@ public class ProfileNameScreen extends Screen {
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
-        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal("Yangi profil nomi"), width / 2, height / 2 - 30,
+        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal(Lang.t("Yangi profil nomi")), width / 2, height / 2 - 30,
                 Theme.TEXT);
-        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal("§7Enter - yaratish (bo'sh, hammasi o'chiq)  •  Esc - bekor"),
+        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal(Lang.t("§7Enter - yaratish (bo'sh, hammasi o'chiq)  •  Esc - bekor")),
                 width / 2, height / 2 + 16, Theme.TEXT_DIM);
     }
 

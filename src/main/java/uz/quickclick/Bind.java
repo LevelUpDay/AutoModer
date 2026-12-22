@@ -8,6 +8,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import uz.spearlunger.ElytraHelper;
 import uz.spearlunger.Grip;
+import uz.spearlunger.Lang;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -127,7 +128,7 @@ public record Bind(Held held, boolean right, Act act) {
     }
 
     public String title() {
-        return (right ? "O'ng: " : "Chap: ") + act.title;
+        return Lang.t(right ? "O'ng: " : "Chap: ") + Lang.t(act.title);
     }
 
     /** Ikkalasi bir vaqtda ishlay olmaydi (bir narsa, bir tugma). */

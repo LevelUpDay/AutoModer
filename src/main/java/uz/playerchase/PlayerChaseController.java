@@ -1,5 +1,6 @@
 package uz.playerchase;
 
+import uz.spearlunger.Lang;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.enchantment.Enchantment;
@@ -85,7 +86,7 @@ public class PlayerChaseController {
         if (fwCd > 0) fwCd--;
         if (invCd > 0) invCd--;
         if (cfg.enabled && phase == Phase.IDLE) start(c, p, cfg);
-        if (!cfg.enabled && busy()) end(c, "§eChase: to'xtatildi");
+        if (!cfg.enabled && busy()) end(c, Lang.t("§eChase: to'xtatildi"));
         if (phase == Phase.IDLE) return;
         phaseTicks++;
         if (phase == Phase.FINISH) {
@@ -93,11 +94,11 @@ public class PlayerChaseController {
             return;
         }
         if (target == null || !target.isAlive() || target.isRemoved()) {
-            end(c, "§eChase: nishon yo'qoldi");
+            end(c, Lang.t("§eChase: nishon yo'qoldi"));
             return;
         }
         if (++running > cfg.timeoutTicks) {
-            end(c, "§eChase: vaqt tugadi");
+            end(c, Lang.t("§eChase: vaqt tugadi"));
             return;
         }
         switch (phase) {
@@ -118,7 +119,7 @@ public class PlayerChaseController {
     private void start(MinecraftClient c, ClientPlayerEntity p, PlayerChaseConfig cfg) {
         target = pick(c, p, cfg);
         if (target == null) {
-            say(p, "§cChase: " + cfg.range + " blok ichida o'yinchi yo'q");
+            say(p, "§cChase: " + cfg.range + Lang.t(" blok ichida o'yinchi yo'q"));
             cfg.enabled = false;
             return;
         }
@@ -262,7 +263,7 @@ public class PlayerChaseController {
 
     /** Kerakli hamma narsani bir marta inventar ochishda hotbar'ga oladi. */
     private void prepare(MinecraftClient c, ClientPlayerEntity p, PlayerChaseConfig cfg) {
-        status = "tayyorlanish";
+        status = Lang.t("tayyorlanish");
         if (invCd > 0) return;
         if (canFly(p, cfg)) {
             boolean worn = elytra(p.getEquippedStack(EquipmentSlot.CHEST));
@@ -315,7 +316,7 @@ public class PlayerChaseController {
                 return;
             }
         }
-        status = String.format("yugurish %.0f m", d);
+        status = String.format(Lang.t("yugurish %.0f m"), d);
         Vec3d eye = p.getEyePos(), at = target.getEyePos();
         SmoothLook.towards(p, Rotations.yawTo(eye, at), Rotations.pitchTo(eye, at) * 0.5f, cfg.turnSpeed);
         run(c, p, d);
@@ -361,10 +362,10 @@ public class PlayerChaseController {
     /** Yetib keldik: qilich bilan bir marta uramiz va tugatamiz. */
     private void arrive(MinecraftClient c, ClientPlayerEntity p, PlayerChaseConfig cfg) {
         if (!cfg.hitOnArrive || struck || find(p, PlayerChaseController::melee) < 0) {
-            end(c, "§aChase: " + target.getName().getString() + " ga yetib keldi");
+            end(c, "§aChase: " + target.getName().getString() + Lang.t(" ga yetib keldi"));
             return;
         }
-        status = "zarba";
+        status = Lang.t("zarba");
         lookAtBody(p, cfg);
         run(c, p, p.distanceTo(target));
         if (hold(c, p, PlayerChaseController::melee) && p.getAttackCooldownProgress(0.5f) > 0.92f && onTarget(p, 3.0)) {
@@ -381,7 +382,7 @@ public class PlayerChaseController {
         c.interactionManager.attackEntity(p, target);
         p.swingHand(Hand.MAIN_HAND);
         struck = true;
-        end(c, "§aChase: " + target.getName().getString() + " ga yetib urdi");
+        end(c, "§aChase: " + target.getName().getString() + Lang.t(" ga yetib urdi"));
     }
 
     private void lookAtBody(ClientPlayerEntity p, PlayerChaseConfig cfg) {
@@ -403,7 +404,7 @@ public class PlayerChaseController {
     }
 
     private void takeoff(MinecraftClient c, ClientPlayerEntity p, PlayerChaseConfig cfg) {
-        status = "ko'tarilish";
+        status = Lang.t("ko'tarilish");
         c.options.jumpKey.setPressed(false);
         if (phaseTicks > 100 || p.isTouchingWater()) {
             set(Phase.GROUND);
@@ -486,7 +487,7 @@ public class PlayerChaseController {
         }
 
         SmoothLook.towards(p, cruiseYaw, pitch, cfg.turnSpeed);
-        status = String.format("uchish %.0f m, +%.0f", hd, alt);
+        status = String.format(Lang.t("uchish %.0f m, +%.0f"), hd, alt);
 
         if (needBoost && (firework(p.getOffHandStack()) || hold(c, p, PlayerChaseController::firework))) boost(c, p, cfg);
     }
@@ -511,7 +512,7 @@ public class PlayerChaseController {
     }
 
     private void fall(MinecraftClient c, ClientPlayerEntity p, PlayerChaseConfig cfg) {
-        status = "tushish";
+        status = Lang.t("tushish");
         if (p.isOnGround() || p.isTouchingWater() || phaseTicks > 80) {
             releaseKeys(c);
             set(Phase.GROUND);

@@ -1,5 +1,6 @@
 package uz.nametags;
 
+import uz.spearlunger.Lang;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -35,7 +36,7 @@ public final class TotemPops {
         if (packet.getStatus() == TOTEM) {
             int n = POPS.merge(pl.getUuid(), 1, Integer::sum);
             if (NametagsConfig.get().popChat && c.player != null && pl != c.player) {
-                c.player.sendMessage(Text.literal("§6" + pl.getName().getString() + " §7totem ishlatdi §f(" + n + ")"), false);
+                c.player.sendMessage(Text.literal("§6" + pl.getName().getString() + Lang.t(" §7totem ishlatdi §f(") + n + ")"), false);
             }
         } else if (packet.getStatus() == DEATH) {
             POPS.remove(pl.getUuid());

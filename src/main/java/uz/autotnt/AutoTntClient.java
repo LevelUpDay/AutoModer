@@ -1,5 +1,6 @@
 package uz.autotnt;
 
+import uz.spearlunger.Lang;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
@@ -48,7 +49,7 @@ public class AutoTntClient implements ClientModInitializer {
                                             AutoTntConfig cfg = AutoTntConfig.get();
                                             if (cfg.friends.stream().noneMatch(f -> f.equalsIgnoreCase(n))) cfg.friends.add(n);
                                             AutoTntConfig.save();
-                                            ctx.getSource().sendFeedback(Text.literal("§aDo'st qo'shildi: " + n));
+                                            ctx.getSource().sendFeedback(Text.literal(Lang.t("§aDo'st qo'shildi: ") + n));
                                             return 1;
                                         })))
                         .then(ClientCommandManager.literal("remove")
@@ -58,14 +59,14 @@ public class AutoTntClient implements ClientModInitializer {
                                             AutoTntConfig cfg = AutoTntConfig.get();
                                             cfg.friends.removeIf(f -> f.equalsIgnoreCase(n));
                                             AutoTntConfig.save();
-                                            ctx.getSource().sendFeedback(Text.literal("§eDo'st o'chirildi: " + n));
+                                            ctx.getSource().sendFeedback(Text.literal(Lang.t("§eDo'st o'chirildi: ") + n));
                                             return 1;
                                         })))
                         .then(ClientCommandManager.literal("list")
                                 .executes(ctx -> {
                                     AutoTntConfig cfg = AutoTntConfig.get();
-                                    ctx.getSource().sendFeedback(Text.literal("§7Do'stlar: "
-                                            + (cfg.friends.isEmpty() ? "(yo'q)" : String.join(", ", cfg.friends))));
+                                    ctx.getSource().sendFeedback(Text.literal(Lang.t("§7Do'stlar: ")
+                                            + (cfg.friends.isEmpty() ? Lang.t("(yo'q)") : String.join(", ", cfg.friends))));
                                     return 1;
                                 }))));
     }

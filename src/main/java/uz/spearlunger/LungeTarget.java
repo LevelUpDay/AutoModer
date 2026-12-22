@@ -68,8 +68,8 @@ final class LungeTarget {
     String tick(MinecraftClient c, ClientPlayerEntity p) {
         Config cfg = Config.get();
         phaseTicks++;
-        if (target == null || !target.isAlive() || target.isRemoved()) return "§eX: nishon yo'qoldi.";
-        if (++running > cfg.targetTimeoutTicks) return "§eX: vaqt tugadi.";
+        if (target == null || !target.isAlive() || target.isRemoved()) return Lang.t("§eX: nishon yo'qoldi.");
+        if (++running > cfg.targetTimeoutTicks) return Lang.t("§eX: vaqt tugadi.");
         return switch (phase) {
             case PREPARE -> prepare(c, p, cfg);
             case APPROACH -> approach(c, p, cfg);
@@ -99,7 +99,7 @@ final class LungeTarget {
 
     /** Hammasi bitta inventar ochishda olinadi. */
     private String prepare(MinecraftClient c, ClientPlayerEntity p, Config cfg) {
-        status = "tayyorlanish";
+        status = Lang.t("tayyorlanish");
         if (grip.take(c, p, LungeController::lungeScore) || grip.take(c, p, LungeTarget::mace)) return null;
         if (cfg.windChargeJump && has(p, LungeTarget::mace) && grip.take(c, p, LungeTarget::wind)) return null;
         if (c.currentScreen == null) set(highAbove(p) ? Phase.FLIGHT : Phase.APPROACH);
@@ -120,7 +120,7 @@ final class LungeTarget {
         boolean canLaunch = cfg.windChargeJump && launches < 3 && has(p, LungeTarget::mace) && has(p, LungeTarget::wind)
                 && Math.abs(p.getY() - target.getY()) < 6;
         if (hd < 3.4 && !(canLaunch && hd > 2.5 && launches == 0)) return strike(c, p, cfg);
-        status = String.format("yaqinlashish %.0f m", d);
+        status = String.format(Lang.t("yaqinlashish %.0f m"), d);
         run(c, p, hd);
         // wind charge: tayyorlanish (~8 tick) va uchish (~28 tick) davomida shu tezlik bilan nishonga yetamizmi
         if (canLaunch && phaseTicks > 2 && travel(speedTo(p), LAUNCH_TICKS + FLIGHT_TICKS, true) > needAt(c, p, LAUNCH_TICKS + FLIGHT_TICKS) - 2.5) {
@@ -157,8 +157,8 @@ final class LungeTarget {
     }
 
     private String strike(MinecraftClient c, ClientPlayerEntity p, Config cfg) {
-        if (!has(p, LungeTarget::melee)) return "§aX: " + target.getName().getString() + " ga yetib keldi.";
-        status = "zarba";
+        if (!has(p, LungeTarget::melee)) return "§aX: " + target.getName().getString() + Lang.t(" ga yetib keldi.");
+        status = Lang.t("zarba");
         lookAtBody(p, cfg);
         run(c, p, horizontal(p.getEntityPos(), target.getEntityPos()));
         if (grip.hold(c, p, LungeTarget::melee, HOLD) && p.getAttackCooldownProgress(0.5f) > 0.92f && onTarget(p, 3.0)) return hit(c, p);
@@ -168,7 +168,7 @@ final class LungeTarget {
     private String hit(MinecraftClient c, ClientPlayerEntity p) {
         c.interactionManager.attackEntity(p, target);
         p.swingHand(Hand.MAIN_HAND);
-        return "§aX: " + target.getName().getString() + " ga yetib urdi.";
+        return "§aX: " + target.getName().getString() + Lang.t(" ga yetib urdi.");
     }
 
     // ------------------------------------------------------------ wind charge bilan ko'tarilish
@@ -193,7 +193,7 @@ final class LungeTarget {
     }
 
     private String rise(MinecraftClient c, ClientPlayerEntity p, Config cfg) {
-        status = "ko'tarilish";
+        status = Lang.t("ko'tarilish");
         c.options.jumpKey.setPressed(false);
         aim(c, p, cfg, 10, 0);
         if (phaseTicks > 1) lunge.step(c, p, false);   // nayza darhol qo'lga - cooldown to'lib borsin
@@ -222,7 +222,7 @@ final class LungeTarget {
         double boost = travel(0.458 * lvl, Math.max(0, t - lat), false);
         // nayza tayyor bo'lib, keyin mace'ni olishga ham ulguradimi
         boolean wantLunge = lvl > 0 && glide < need - 1.5 && t > 5 + lat + lunge.chargeTicks(p);
-        status = String.format("uchish %.0f m", need);
+        status = String.format(Lang.t("uchish %.0f m"), need);
 
         if (wantLunge) {
             float yaw = Rotations.yawTo(pos, there);

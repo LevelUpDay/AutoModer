@@ -16,7 +16,7 @@ public class BridgeConfig {
     /** Hotbar'da qurilish bloki bo'lmasa inventardan oladi (keyin joyiga qaytaradi). */
     public boolean fromInventory = true;
     /** Yo'nalish diagonalga (NE/NW/SE/SW) yaqin bo'lsa ikki tomon orasida almashlab (zigzag) quradi. */
-    public boolean diagonal = false;
+    public boolean diagonal = true;
     /** Oldinda suv/lava bo'lsa ustidan o'tib ko'prik qurmay, to'xtaydi. */
     public boolean stopAtLiquid = false;
     /** Shuncha blok qo'yilgach o'zi to'xtaydi (0 = chegarasiz). */
@@ -43,7 +43,10 @@ public class BridgeConfig {
             if (Files.exists(p)) {
                 BridgeConfig c = GSON.fromJson(Files.readString(p), BridgeConfig.class);
                 if (c != null) instance = c;
-                if (instance.version < 1) instance.style = BridgeStyle.NINJA.ordinal();   // uslublar tartibi o'zgardi
+                if (instance.version < 1) {
+                    instance.style = BridgeStyle.NINJA.ordinal();   // eski uslublar ishlamasdi
+                    instance.diagonal = true;
+                }
             }
             instance.version = 1;
             instance.enabled = false;   // o'yin ochilishi bilan yurib ketmasin

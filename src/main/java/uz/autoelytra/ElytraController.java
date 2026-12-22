@@ -1,5 +1,6 @@
 package uz.autoelytra;
 
+import uz.spearlunger.Lang;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.component.DataComponentTypes;
@@ -58,7 +59,7 @@ public class ElytraController {
         boolean wearing = usable(p.getEquippedStack(EquipmentSlot.CHEST));
         int[] src = wearing ? null : findElytra(p, cfg.fromInventory);
         if (!wearing && src == null) {
-            if (hasAnyElytra(p)) say(p, "§cAuto Elytra: yaroqli elytra yo'q (durability kam).");
+            if (hasAnyElytra(p)) say(p, Lang.t("§cAuto Elytra: yaroqli elytra yo'q (durability kam)."));
             return false;
         }
         if (p.isOnGround() && !cfg.autoJump && wearing) return false;
@@ -87,7 +88,7 @@ public class ElytraController {
         if (cfg.autoFirework) {
             steps.add(() -> {
                 if (!p.isGliding()) {
-                    say(p, "§eAuto Elytra: elytra ochilmadi.");
+                    say(p, Lang.t("§eAuto Elytra: elytra ochilmadi."));
                     return true;
                 }
                 if (hand == Hand.MAIN_HAND) InvHelper.select(p, original);
@@ -140,14 +141,14 @@ public class ElytraController {
                 if (cfg.autoReplace && left <= Math.max(2, cfg.minDurability)) {
                     int[] src = findElytra(p, cfg.fromInventory);
                     if (src != null) {
-                        say(p, "§eAuto Elytra: elytra almashtirildi.");
+                        say(p, Lang.t("§eAuto Elytra: elytra almashtirildi."));
                         addEquip(c, p, src[0], src[1], p.getInventory().getSelectedSlot(), false);
                         return;
                     }
                 }
                 if (cfg.warnDurability > 0 && left <= cfg.warnDurability && !warned) {
                     warned = true;
-                    say(p, "§cElytra durability: " + left + " qoldi!");
+                    say(p, "§cElytra durability: " + left + Lang.t(" qoldi!"));
                     p.playSound(SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), 1.0f, 0.6f);
                 }
             }
@@ -249,7 +250,7 @@ public class ElytraController {
         }
         InvHelper.select(p, mace >= 0 ? mace : original);
         AutoMaceClient.CONTROLLER.arm(enemy, 40);   // mace qo'lda, masofaga kirishi bilan Auto Mace uradi
-        say(p, "§cAuto Elytra: " + enemy.getName().getString() + " - elytra yechildi");
+        say(p, "§cAuto Elytra: " + enemy.getName().getString() + Lang.t(" - elytra yechildi"));
         return true;
     }
 

@@ -1,5 +1,6 @@
 package uz.aimassist;
 
+import uz.spearlunger.Lang;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.component.DataComponentTypes;
@@ -476,10 +477,10 @@ public class AimAssistController {
     public String hudLine(MinecraftClient c) {
         AimAssistConfig cfg = AimAssistConfig.get();
         if (!cfg.enabled || !cfg.hud || c.player == null) return null;
-        if (target == null) return "§bAim §7| nishon yo'q";
+        if (target == null) return Lang.t("§bAim §7| nishon yo'q");
         String s = String.format("§bAim §7| §c%s §7%.1fm", target.getName().getString(), c.player.distanceTo(target));
         if (distractLeft > 0) s += " §e~";
-        if (cfg.autoAttack) s += cfg.jumpCrit ? " §7| §acrit" : " §7| §aurish";
+        if (cfg.autoAttack) s += cfg.jumpCrit ? " §7| §acrit" : Lang.t(" §7| §aurish");
         return s;
     }
 }

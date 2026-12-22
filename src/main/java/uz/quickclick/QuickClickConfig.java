@@ -1,5 +1,6 @@
 package uz.quickclick;
 
+import uz.spearlunger.Lang;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
@@ -27,15 +28,15 @@ public class QuickClickConfig {
 
     /** Yoqadi/o'chiradi; bir tugmaga bitta ish: eskisi o'chadi. Xabar matnini qaytaradi. */
     public String set(Bind b, boolean v) {
-        String name = b.held().title + " • " + b.title();
+        String name = Lang.t(b.held().title) + " • " + b.title();
         if (!v) {
             on.remove(b.id());
-            return "§c" + name + " o'chirildi";
+            return "§c" + name + Lang.t(" o'chirildi");
         }
         StringBuilder replaced = new StringBuilder();
-        for (Bind o : Bind.ALL) if (b.conflicts(o) && on.remove(o.id())) replaced.append(o.act().title);
+        for (Bind o : Bind.ALL) if (b.conflicts(o) && on.remove(o.id())) replaced.append(Lang.t(o.act().title));
         on.add(b.id());
-        return "§a" + name + " yoqildi" + (replaced.isEmpty() ? "" : " §e(" + replaced + " o'rniga)");
+        return "§a" + name + Lang.t(" yoqildi") + (replaced.isEmpty() ? "" : " §e(" + replaced + Lang.t(" o'rniga)"));
     }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
