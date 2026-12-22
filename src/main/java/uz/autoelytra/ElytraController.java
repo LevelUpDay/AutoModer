@@ -1,5 +1,6 @@
 package uz.autoelytra;
 
+import uz.friends.Friends;
 import uz.spearlunger.Lang;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -19,7 +20,6 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import uz.automace.AutoMaceClient;
-import uz.autotnt.AutoTntConfig;
 import uz.playerchase.PlayerChaseClient;
 import uz.spearlunger.InvHelper;
 
@@ -217,7 +217,7 @@ public class ElytraController {
         PlayerEntity enemy = null;
         double bestT = Double.MAX_VALUE;
         for (PlayerEntity e : c.world.getPlayers()) {
-            if (e == p || !e.isAlive() || e.isSpectator() || e.isCreative() || isFriend(e)) continue;
+            if (e == p || !e.isAlive() || e.isSpectator() || e.isCreative() || Friends.is(e)) continue;
             if (p.getY() - e.getY() < cfg.unequipMinAbove) continue;
             Vec3d to = e.getEntityPos().add(0, 1, 0).subtract(p.getEntityPos());
             if (v.normalize().dotProduct(to.normalize()) < 0.4) continue;   // unga qarab uchmayapmiz
@@ -272,12 +272,6 @@ public class ElytraController {
         if (best < 0) return null;
         if (best < 9) return new int[] { best, -1 };
         return new int[] { freeHotbar(p), best };
-    }
-
-    private static boolean isFriend(PlayerEntity t) {
-        String name = t.getName().getString();
-        for (String f : AutoTntConfig.get().friends) if (f.equalsIgnoreCase(name)) return true;
-        return false;
     }
 
     private interface Match { boolean test(ItemStack s); }

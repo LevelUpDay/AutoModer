@@ -1,5 +1,6 @@
 package uz.nametags;
 
+import uz.friends.Friends;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -33,7 +34,6 @@ import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import org.joml.Matrix3x2fStack;
 import org.lwjgl.glfw.GLFW;
-import uz.autotnt.AutoTntConfig;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -148,7 +148,7 @@ public class NametagsClient implements ClientModInitializer {
 
     private static String line(MinecraftClient c, NametagsConfig cfg, LivingEntity e) {
         StringBuilder b = new StringBuilder();
-        if (cfg.name) b.append(e instanceof PlayerEntity pl && isFriend(pl) ? "§a" : "§f").append(e.getName().getString());
+        if (cfg.name) b.append(e instanceof PlayerEntity pl && Friends.is(pl) ? "§a" : "§f").append(e.getName().getString());
         if (cfg.ping && e instanceof PlayerEntity pl) {
             PlayerListEntry en = entry(c, pl);
             if (en != null) b.append(' ').append(pingText(en.getLatency()));
@@ -360,11 +360,5 @@ public class NametagsClient implements ClientModInitializer {
             }
         }
         return best;
-    }
-
-    private static boolean isFriend(PlayerEntity pl) {
-        String name = pl.getName().getString();
-        for (String f : AutoTntConfig.get().friends) if (f.equalsIgnoreCase(name)) return true;
-        return false;
     }
 }

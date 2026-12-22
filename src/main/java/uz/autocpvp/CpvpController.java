@@ -1,5 +1,6 @@
 package uz.autocpvp;
 
+import uz.friends.Friends;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
@@ -23,7 +24,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import uz.autopvp.PvpConfig;
-import uz.autotnt.AutoTntConfig;
 import uz.playerchase.PlayerChaseClient;
 import uz.spearlunger.Grip;
 import uz.spearlunger.InvHelper;
@@ -219,8 +219,7 @@ public class CpvpController {
 
     private static boolean enemy(ClientPlayerEntity p, PlayerEntity e, CpvpConfig cfg) {
         if (e == p || !e.isAlive() || e.isSpectator() || e.isCreative()) return false;
-        String n = e.getName().getString();
-        return !cfg.ignoreFriends || AutoTntConfig.get().friends.stream().noneMatch(f -> f.equalsIgnoreCase(n));
+        return !Friends.is(e);
     }
 
     // ------------------------------------------------------------ hujum
@@ -345,11 +344,17 @@ public class CpvpController {
     }
 
     // ------------------------------------------------------------ joylarni baholash
+    /** Do'stga bundan ko'p zarar beradigan portlash qilinmaydi. */
+    private static final float FRIEND_MAX = 2;
+
     private Spot judge(ClientWorld w, ClientPlayerEntity p, CpvpConfig cfg, BlockPos ground, Vec3d boom) {
         if (target == null || Blast.upperBound(w, boom, target) < cfg.minDamage) return null;
         float self = Blast.damage(w, boom, p, ground);
         // totem borligiga ishonmaymiz: o'zimizni o'ldiradigan portlash hech qachon kerak emas
         if (self > cfg.maxSelf || self >= p.getHealth() + p.getAbsorptionAmount() - 1) return null;
+        for (PlayerEntity f : w.getPlayers()) {   // yonimizdagi do'st ham portlab ketmasin
+            if (f != p && Friends.is(f) && Blast.damage(w, boom, f, ground) > FRIEND_MAX) return null;
+        }
         float enemy = Blast.damage(w, boom, target, ground);
         return enemy < cfg.minDamage || enemy <= self * (enemy < 4 ? 1.2f : 0.8f) ? null : new Spot(ground, enemy, self);
     }

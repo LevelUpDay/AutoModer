@@ -1,5 +1,6 @@
 package uz.playerchase;
 
+import uz.friends.Friends;
 import uz.spearlunger.Lang;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -17,7 +18,6 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
-import uz.autotnt.AutoTntConfig;
 import uz.spearlunger.ElytraHelper;
 import uz.spearlunger.InvHelper;
 import uz.spearlunger.PearlHelper;
@@ -122,7 +122,7 @@ public class PlayerChaseController {
             finish(c, p);
             return;
         }
-        if (target == null || !target.isAlive() || target.isRemoved()) {
+        if (target == null || Friends.is(target) || !target.isAlive() || target.isRemoved()) {
             end(c, Lang.t("§eChase: nishon yo'qoldi"));
             return;
         }
@@ -593,8 +593,7 @@ public class PlayerChaseController {
         Vec3d eye = p.getEyePos(), look = p.getRotationVec(1f);
         for (PlayerEntity e : c.world.getPlayers()) {
             if (e == p || !e.isAlive() || e.isSpectator() || e.isCreative() || e.distanceTo(p) > cfg.range) continue;
-            if (cfg.ignoreFriends && AutoTntConfig.get().friends.stream()
-                    .anyMatch(f -> f.equalsIgnoreCase(e.getName().getString()))) continue;
+            if (Friends.is(e)) continue;
             double score = cfg.targetSelect == 1
                     ? -look.dotProduct(e.getBoundingBox().getCenter().subtract(eye).normalize()) : e.distanceTo(p);
             if (score < bestScore) {

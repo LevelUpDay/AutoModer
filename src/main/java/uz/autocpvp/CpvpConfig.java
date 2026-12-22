@@ -23,7 +23,6 @@ public class CpvpConfig {
     // ---- zarar chegaralari (yarim yurak)
     public int minDamage = 2;
     public int maxSelf = 10;
-    public boolean ignoreFriends = true;
 
     // ---- hujum
     /** Obsidian/bedrock ustiga crystal qo'yadi. */

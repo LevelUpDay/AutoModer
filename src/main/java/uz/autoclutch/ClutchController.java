@@ -1,5 +1,6 @@
 package uz.autoclutch;
 
+import uz.friends.Friends;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.FluidFillable;
@@ -245,7 +246,7 @@ public class ClutchController {
         if (AutoMaceClient.CONTROLLER.busy() || uz.playerchase.PlayerChaseClient.CONTROLLER.diving(p)
                 || uz.spearlunger.SpearLungerClient.CONTROLLER.diving(p)) return true;
         return p.getMainHandStack().isOf(Items.MACE) && !w.getEntitiesByClass(LivingEntity.class, l.box.expand(3),
-                e -> e != p && e.isAlive() && !e.isSpectator()).isEmpty();
+                e -> e != p && e.isAlive() && !e.isSpectator() && !Friends.is(e)).isEmpty();
     }
 
     // ------------------------------------------------------------ ishlatish

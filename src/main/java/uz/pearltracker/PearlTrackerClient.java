@@ -1,5 +1,6 @@
 package uz.pearltracker;
 
+import uz.friends.Friends;
 import uz.spearlunger.Lang;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -23,7 +24,6 @@ import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import org.lwjgl.glfw.GLFW;
-import uz.autotnt.AutoTntConfig;
 import uz.spearlunger.Projector;
 
 import java.util.ArrayList;
@@ -77,7 +77,7 @@ public class PearlTrackerClient implements ClientModInitializer {
             Entity owner = pearl.getOwner();
             boolean mine = owner == p;
             if (mine && !cfg.own) continue;
-            if (owner instanceof PlayerEntity pl && cfg.ignoreFriends && isFriend(pl)) continue;
+            if (owner instanceof PlayerEntity pl && cfg.ignoreFriends && Friends.is(pl)) continue;
             Track t = simulate(c.world, pearl, owner == null ? "?" : owner.getName().getString(), mine);
             if (t == null) continue;
             TRACKS.add(t);
@@ -169,11 +169,5 @@ public class PearlTrackerClient implements ClientModInitializer {
             case 4 -> 0xFF000000 | (customR << 16) | (customG << 8) | customB;
             default -> 0xFFFF2020;   // qizil
         };
-    }
-
-    private static boolean isFriend(PlayerEntity t) {
-        String name = t.getName().getString();
-        for (String f : AutoTntConfig.get().friends) if (f.equalsIgnoreCase(name)) return true;
-        return false;
     }
 }

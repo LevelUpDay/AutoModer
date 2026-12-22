@@ -28,7 +28,9 @@
     "LivingEntityRendererMixin",
     "KeyboardInputMixin",
     "MouseMixin",
-    "KeyBindingMixin"
+    "KeyBindingMixin",
+    "FriendAttackMixin",
+    "EntityOutlineMixin"
   ],
   "injectors": {
     "defaultRequire": 1

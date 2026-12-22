@@ -1,5 +1,6 @@
 package uz.autorefill;
 
+import uz.friends.Friends;
 import net.minecraft.block.BlockWithEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -108,7 +109,7 @@ public class RefillController {
 
     private static boolean enemyNear(MinecraftClient c, ClientPlayerEntity p) {
         for (PlayerEntity e : c.world.getPlayers()) {
-            if (e != p && e.isAlive() && !e.isSpectator() && !p.isTeammate(e) && e.distanceTo(p) < 8) return true;
+            if (e != p && e.isAlive() && !e.isSpectator() && !p.isTeammate(e) && !Friends.is(e) && e.distanceTo(p) < 8) return true;
         }
         return false;
     }

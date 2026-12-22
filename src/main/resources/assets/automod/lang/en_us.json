@@ -80,5 +80,7 @@
   "key.autoorder.profile6": "Inventory profile 6",
   "key.autoorder.profile7": "Inventory profile 7",
   "key.autoorder.profile8": "Inventory profile 8",
-  "key.autoorder.profile9": "Inventory profile 9"
+  "key.autoorder.profile9": "Inventory profile 9",
+  "key.friends.add": "Add / remove friend",
+  "key.category.friends.main": "Friends"
 }

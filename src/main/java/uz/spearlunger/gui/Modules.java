@@ -66,6 +66,9 @@ import uz.autodrop.DropConfig;
 import uz.waypoints.WaypointsClient;
 import uz.waypoints.WaypointsConfig;
 import uz.waypoints.WaypointsScreen;
+import uz.friends.FriendsClient;
+import uz.friends.FriendsConfig;
+import uz.friends.FriendsScreen;
 import uz.zoom.ZoomClient;
 import uz.zoom.ZoomConfig;
 import java.util.LinkedHashMap;
@@ -117,11 +120,11 @@ public final class Modules {
 
     static {
         PRESETS.put("BedWars", List.of("Fast Place", "Auto Refill", "Auto Clutch", "Quick Click", "Chest Stealer", "Nametags+", "Pearl Tracker", "NoRender",
-                "Zoom", "Armor HUD", "Waypoints"));
+                "Zoom", "Armor HUD", "Waypoints", "Friends"));
         PRESETS.put("Crystal PvP", List.of("Auto CPVP", "Auto Totem", "Auto Refill", "Nametags+", "Pearl Tracker", "NoRender",
-                "Zoom", "Armor HUD", "Waypoints"));
+                "Zoom", "Armor HUD", "Waypoints", "Friends"));
         PRESETS.put("SMP", List.of("Spear Lunger", "Auto Totem", "Auto Mace", "Auto Elytra", "Auto Clutch", "Auto Cobweb", "Auto Refill",
-                "Quick Click", "Nametags+", "Pearl Tracker", "NoRender", "Zoom", "Armor HUD", "Waypoints"));
+                "Quick Click", "Nametags+", "Pearl Tracker", "NoRender", "Zoom", "Armor HUD", "Waypoints", "Friends"));
     }
 
     /** Bir marta qo'shiladi; hozirgi profil o'zgarmaydi. O'chirilgan/o'zgartirilganlari qaytib kelmaydi. */
@@ -236,6 +239,7 @@ public final class Modules {
         RefillConfig.save();
         DropConfig.save();
         ZoomConfig.save();
+        FriendsConfig.save();
         ArmorHudConfig.save();
         WaypointsConfig.save();
     }
@@ -311,6 +315,20 @@ public final class Modules {
             return list;
         }));
 
+        l.add(new Module("Friends", "Pritseldagi o'yinchini tugma bilan do'st qiladi - hech bir modul va o'z zarbangiz unga tegmaydi",
+                Module.Category.PVP, () -> FriendsConfig.get().enabled, v -> FriendsConfig.get().enabled = v, () -> {
+            FriendsConfig c = FriendsConfig.get();
+            return List.of(
+                    key("Do'st qilish tugmasi", "O'yinchiga qarab bosing: do'st bo'ladi, yana bossangiz - o'chadi", FriendsClient.keyAdd),
+                    action("Do'stlar ro'yxati", "Ko'rish, nik yozib qo'shish, o'chirish", () -> {
+                        MinecraftClient mc = MinecraftClient.getInstance();
+                        openScreen(new FriendsScreen(mc.currentScreen));
+                    }),
+                    num("Chiziq vaqti", "Do'st bo'lgan o'yinchi atrofi shuncha vaqt oq chiziq bilan yonadi", 0, 10, () -> c.outlineSec,
+                            v -> c.outlineSec = v, v -> v == 0 ? Lang.t("o'chiq") : v + " s"),
+                    bool("O'zim ham urmayman", "Qo'lda bosgan zarbangiz ham do'stga ketmaydi", () -> c.guard, v -> c.guard = v));
+        }));
+
         l.add(new Module("Auto PvP", "Yoqing - eng yaqin dushman bilan o'zi to'liq kuchda jang qiladi. Nimangiz bo'lsa shundan foydalanadi "
                 + "va o'yin turiga o'zi moslashadi; pastda ruxsat va cheklovlar",
                 Module.Category.PVP, () -> PvpConfig.get().enabled, v -> PvpConfig.get().enabled = v, () -> {
@@ -359,7 +377,6 @@ public final class Modules {
                     group("Nishon"),
                     bool("O'yinchilar", "O'yinchilarga", () -> c.players, v -> c.players = v),
                     bool("Moblar", "Dushman moblarga ham", () -> c.mobs, v -> c.mobs = v),
-                    bool("Do'stlarga emas", "/tntfriend ro'yxatidagilar", () -> c.ignoreFriends, v -> c.ignoreFriends = v),
                     bool("Jamoamga emas", "O'z jamoangizdagilar (BedWars va h.k.)", () -> c.ignoreTeam, v -> c.ignoreTeam = v),
                     bool("NPC'larga emas", "Tab ro'yxatida yo'q \"o'yinchilar\" - do'kondorlar", () -> c.ignoreNpc, v -> c.ignoreNpc = v),
                     bool("Xabarlar", "Action bar xabarlari (nishon, qochish)", () -> c.messages, v -> c.messages = v),
@@ -375,8 +392,6 @@ public final class Modules {
                     choice("Kimni quvadi", "Qaysi o'yinchini tanlash", new String[] {"Eng yaqin", "Pritseldagi"},
                             () -> Math.floorMod(c.targetSelect, 2), v -> c.targetSelect = v),
                     num("Masofa", "Shu masofagacha qidiradi", 10, 150, () -> c.range, v -> c.range = v, v -> v + Lang.t(" blok")),
-                    bool("Do'stlarga emas", "/tntfriend ro'yxatidagilar", () -> c.ignoreFriends,
-                            v -> c.ignoreFriends = v),
                     group("Elytra"),
                     bool("Elytra bilan uchsin", "Elytra va firework bo'lsa uchadi; tepasida yechib mace bilan tushadi",
                             () -> c.useElytra, v -> c.useElytra = v),
@@ -443,8 +458,6 @@ public final class Modules {
                             () -> c.requireCrosshair, v -> c.requireCrosshair = v),
                     bool("O'yinchilar", "O'yinchilarga", () -> c.players, v -> c.players = v),
                     bool("Moblar", "Dushman moblarga ham", () -> c.mobs, v -> c.mobs = v),
-                    bool("Do'stlarga emas", "/tntfriend ro'yxatidagilar", () -> c.ignoreFriends,
-                            v -> c.ignoreFriends = v),
                     group("Boshqa"),
                     bool("Xabarlar", "Har zarbada action bar xabari", () -> c.messages, v -> c.messages = v),
                     bool("HUD", "Tushish balandligi va oxirgi zarba", () -> c.hud, v -> c.hud = v));
@@ -469,7 +482,6 @@ public final class Modules {
                     num("Dushman masofasi", "Shu masofadagi eng yaqin dushman", 4, 24, () -> c.range, v -> c.range = v, v -> v + Lang.t(" blok")),
                     num("Min zarar", "Dushmanga kamida (1 = yarim yurak)", 1, 30, () -> c.minDamage, v -> c.minDamage = v, v -> v + ""),
                     num("Max o'zimga", "O'zingizga eng ko'pi (o'ldiradigan portlash hech qachon qilinmaydi)", 1, 20, () -> c.maxSelf, v -> c.maxSelf = v, v -> v + ""),
-                    bool("Do'stlarga emas", "/tntfriend ro'yxatidagilar", () -> c.ignoreFriends, v -> c.ignoreFriends = v),
                     group("Qochish"),
                     bool("Pearl bilan qochish", "Totemlar tez ketsa xavfsiz, dushmandan uzoq joyga pearl otadi", () -> c.escape, v -> c.escape = v),
                     num("Nechta totem", "Shuncha totem ketsa qochadi", 1, 5, () -> c.escapePops, v -> c.escapePops = v, v -> v + ""),
@@ -611,8 +623,6 @@ public final class Modules {
                     num("Ikki qavat", "Dushman ipga tushishi bilan gavda balandligiga ham qo'yish ehtimoli",
                             0, 100, () -> c.doubleWebChance, v -> c.doubleWebChance = v, v -> v + "%"),
                     bool("Moblar ham", "Dushman moblarga ham", () -> c.targetMobs, v -> c.targetMobs = v),
-                    bool("Do'stlarga emas", "/tntfriend ro'yxatidagilarga qo'ymaydi", () -> c.ignoreFriends,
-                            v -> c.ignoreFriends = v),
                     group("Himoya"),
                     bool("Anti-mace", "Ustingizdan tushayotgan dushman bo'lsa boshingiz ustiga", () -> c.antiMace,
                             v -> c.antiMace = v),
@@ -676,7 +686,6 @@ public final class Modules {
                     bool("O'yinchilar", "O'yinchilarni nishonga olish", () -> c.players, v -> c.players = v),
                     bool("Moblar", "Dushman moblarni ham", () -> c.mobs, v -> c.mobs = v),
                     bool("Faqat ko'rinadigan", "Devor orqasidagilarni olmaydi", () -> c.visibleOnly, v -> c.visibleOnly = v),
-                    bool("Do'stlarga emas", "/tntfriend ro'yxatidagilar", () -> c.ignoreFriends, v -> c.ignoreFriends = v),
                     group("Shubhasiz ko'rinish"),
                     num("Chalg'ish ehtimoli", "Zarbalar orasida pritsel biroz chetga ketib qaytadi (har soniyada)", 0, 100,
                             () -> c.distractChance, v -> c.distractChance = v, v -> v == 0 ? Lang.t("o'chiq") : v + "%"),
@@ -723,7 +732,6 @@ public final class Modules {
                             v -> v + "°"),
                     bool("O'yinchilar", "O'yinchilarni nishonga olish", () -> c.players, v -> c.players = v),
                     bool("Moblar", "Dushman moblarni ham", () -> c.mobs, v -> c.mobs = v),
-                    bool("Do'stlarga emas", "/tntfriend ro'yxatidagilar", () -> c.ignoreFriends, v -> c.ignoreFriends = v),
                     group("Boshqa"),
                     bool("Inventardan olish", "Hotbar'da bo'lmasa E bilan oladi, keyin joyiga qaytaradi", () -> c.fromInventory,
                             v -> c.fromInventory = v),
@@ -748,8 +756,6 @@ public final class Modules {
                             v -> c.visibleOnly = v),
                     bool("Nishonda qolish", "Tanlangan nishondan sakramaydi", () -> c.stickyTarget,
                             v -> c.stickyTarget = v),
-                    bool("Do'stlarga emas", "/tntfriend ro'yxatidagilar", () -> c.ignoreFriends,
-                            v -> c.ignoreFriends = v),
                     group("Hisoblash"),
                     bool("Harakatni oldindan", "Qayerga yurayotgani / sakrayotganini hisobga oladi", () -> c.predict,
                             v -> c.predict = v),
@@ -1165,7 +1171,7 @@ public final class Modules {
                             v -> c.radiusTenths = v, v -> (v / 10.0) + Lang.t(" blok")),
                     bool("O'zimniki ham", "O'zingiz otgan pearl'lar ham (pastdagi \"O'zimniki rangi\" bilan)",
                             () -> c.own, v -> c.own = v),
-                    bool("Do'stlarniki emas", "/tntfriend ro'yxatidagilar", () -> c.ignoreFriends,
+                    bool("Do'stlarniki emas", "Friends ro'yxatidagilar", () -> c.ignoreFriends,
                             v -> c.ignoreFriends = v),
                     bool("Chat xabari", "\"X pearl otdi: koordinata\"", () -> c.chat, v -> c.chat = v),
                     group("Dushman rangi"),

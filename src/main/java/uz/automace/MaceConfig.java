@@ -29,7 +29,6 @@ public class MaceConfig {
     public int delay = 4;
     public boolean players = true;
     public boolean mobs = false;
-    public boolean ignoreFriends = true;
     /** Kombo, 1-zarba: baland tushayotganda spear zaryadi (o'ng tugma) - tushish tezligi zararni oshiradi. */
     public boolean useSpear = true;
     /** Kombo, 2-zarba: mace'dan oldin qilich (nishon qalqon ushlamagan va mace'ga vaqt yetsa). */

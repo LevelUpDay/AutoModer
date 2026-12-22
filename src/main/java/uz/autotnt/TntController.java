@@ -1,5 +1,6 @@
 package uz.autotnt;
 
+import uz.friends.Friends;
 import uz.spearlunger.Lang;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.block.Blocks;
@@ -576,15 +577,9 @@ public class TntController {
                 : (z > 0 ? Direction.SOUTH : Direction.NORTH);
     }
 
-    private boolean isFriend(PlayerEntity t) {
-        String name = t.getName().getString();
-        for (String f : AutoTntConfig.get().friends) if (f.equalsIgnoreCase(name)) return true;
-        return false;
-    }
-
     private boolean nearFriend(ClientWorld w, Vec3d pos, double radius) {
         for (var t : w.getPlayers()) {
-            if (isFriend(t) && t.getEntityPos().distanceTo(pos) <= radius) return true;
+            if (Friends.is(t) && t.getEntityPos().distanceTo(pos) <= radius) return true;
         }
         return false;
     }

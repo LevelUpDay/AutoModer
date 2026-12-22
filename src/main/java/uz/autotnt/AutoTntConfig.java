@@ -1,5 +1,6 @@
 package uz.autotnt;
 
+import uz.friends.FriendsConfig;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
@@ -38,6 +39,7 @@ public class AutoTntConfig {
     public int bowPullTicks = 6;
     public int active = 0;
     public Profile[] profiles = { new Profile(), new Profile(), new Profile() };
+    /** Eskirgan: endi FriendsConfig.names (birinchi ishga tushishda ko'chiriladi). */
     public List<String> friends = new ArrayList<>();
 
     public Profile p() {
