@@ -98,7 +98,7 @@ public class Config {
 
     public AntiCheat antiCheat = new AntiCheat();
 
-    /** ClickGUI: asosiy rang (Theme.ACCENT_NAMES) va panellar joyi. */
+    /** ClickGUI: asosiy rang (Theme.ACCENT_NAMES). */
     public int guiAccent = 0;
     /** Arraylist HUD: yoqilgan modullar ro'yxati ekran chetida. */
     public boolean arraylist = true;
@@ -111,7 +111,6 @@ public class Config {
     public boolean arraylistCustomPos = false;
     public int arraylistX = 6;
     public int arraylistY = 32;
-    public Map<String, int[]> guiPanels = new HashMap<>();
 
     /**
      * Profillar: masalan "Bedwars", "PvP" - har birida qaysi modullar yoqilgan/o'chirilgani alohida saqlanadi.
@@ -142,7 +141,6 @@ public class Config {
                 if (c != null) instance = c;
             }
             instance.ac();
-            if (instance.guiPanels == null) instance.guiPanels = new HashMap<>();
             if (instance.profiles == null) instance.profiles = new LinkedHashMap<>();
             if (instance.activeProfile == null) instance.activeProfile = "Standart";
             save();   // yangi maydonlarni faylga yozib qo'yamiz

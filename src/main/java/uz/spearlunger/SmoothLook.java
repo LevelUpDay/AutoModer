@@ -1,0 +1,93 @@
+package uz.spearlunger;
+
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.util.math.MathHelper;
+
+/**
+ * Kamerani haqiqiy sichqonchadek burish: har tickda yo'nalish beriladi (towards), burilish esa har KADRDA bo'lib-bo'lib
+ * qo'llanadi (MouseMixin). Sekin boshlanadi, nishonga yaqinlashganda sekinlashadi, qadamlari sichqoncha GCD'siga mos.
+ */
+public final class SmoothLook {
+    private static float stepYaw, stepPitch, doneYaw, donePitch;
+    private static float goalYaw, goalPitch;
+    private static int idle = 99;
+    private static boolean active = false;
+    private static float endYaw, endPitch;
+    /** O'tgan tickda foydalanuvchining o'zi sichqonchani qancha burgani. */
+    private static float userYaw, userPitch;
+
+    private SmoothLook() {}
+
+    /** START_CLIENT_TICK boshida, boshqa modullardan oldin. */
+    public static void tick(MinecraftClient c) {
+        ClientPlayerEntity p = c.player;
+        if (p == null) {
+            active = false;
+            idle = 99;
+            return;
+        }
+        apply(p, 1f);
+        userYaw = active ? MathHelper.wrapDegrees(p.getYaw() - endYaw) : 0;
+        userPitch = active ? p.getPitch() - endPitch : 0;
+        active = false;
+        idle++;
+    }
+
+    /** Har kadr. */
+    public static void frame() {
+        MinecraftClient c = MinecraftClient.getInstance();
+        if (c.player == null || !active) return;
+        apply(c.player, MathHelper.clamp(c.getRenderTickCounter().getTickProgress(false), 0f, 1f));
+    }
+
+    /** Shu tickda (yaw, pitch) tomonga buriladi. maxTurn - bir tickda eng ko'pi (gradus). */
+    public static void towards(ClientPlayerEntity p, float yaw, float pitch, float maxTurn) {
+        pitch = MathHelper.clamp(pitch, -90f, 90f);
+        boolean fresh = idle > 1;
+        float lastYaw = fresh ? 0 : stepYaw, lastPitch = fresh ? 0 : stepPitch;
+        // nishonning o'zi ham siljiyapti - shu siljish qo'shilmasa pritsel doim orqada qoladi
+        float leadYaw = fresh ? 0 : MathHelper.clamp(MathHelper.wrapDegrees(yaw - goalYaw), -6f, 6f);
+        float leadPitch = fresh ? 0 : MathHelper.clamp(pitch - goalPitch, -6f, 6f);
+        goalYaw = yaw;
+        goalPitch = pitch;
+        float dy = MathHelper.wrapDegrees(yaw - p.getYaw()) * 0.45f + leadYaw * 0.55f;
+        float dp = (pitch - p.getPitch()) * 0.45f + leadPitch * 0.55f;
+        dy = lastYaw * 0.25f + dy * 0.75f;
+        dp = lastPitch * 0.25f + dp * 0.75f;
+        float len = (float) Math.hypot(dy, dp);
+        // qo'l birdan tezlashmaydi
+        float max = Math.min(maxTurn, (float) Math.hypot(lastYaw, lastPitch) + Math.max(3f, maxTurn * 0.4f));
+        if (len > max) {
+            dy *= max / len;
+            dp *= max / len;
+        }
+        stepYaw = dy;
+        stepPitch = dp;
+        doneYaw = donePitch = 0;
+        endYaw = p.getYaw();
+        endPitch = p.getPitch();
+        active = true;
+        idle = 0;
+    }
+
+    /** Foydalanuvchi sichqonchani nishondan boshqa tomonga keskin buryaptimi. */
+    public static boolean userPullsAway(ClientPlayerEntity p, float yaw, float pitch, float degrees) {
+        if (Math.hypot(userYaw, userPitch) < degrees) return false;
+        return MathHelper.wrapDegrees(yaw - p.getYaw()) * userYaw + (pitch - p.getPitch()) * userPitch < 0;
+    }
+
+    private static void apply(ClientPlayerEntity p, float progress) {
+        if (!active) return;
+        float g = Rotations.gcd();
+        float dy = (int) ((stepYaw * progress - doneYaw) / g) * g;
+        float dp = (int) ((stepPitch * progress - donePitch) / g) * g;
+        if (dy == 0 && dp == 0) return;
+        float before = p.getPitch();
+        p.changeLookDirection(dy / 0.15, dp / 0.15);
+        doneYaw += dy;
+        donePitch += dp;
+        endYaw += dy;
+        endPitch += p.getPitch() - before;
+    }
+}

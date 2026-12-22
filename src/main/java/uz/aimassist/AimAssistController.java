@@ -23,6 +23,7 @@ import uz.autoclutch.AutoClutchClient;
 import uz.automace.AutoMaceClient;
 import uz.autotnt.AutoTntConfig;
 import uz.spearlunger.InvHelper;
+import uz.playerchase.PlayerChaseClient;
 import uz.spearlunger.Rotations;
 
 import java.util.Optional;
@@ -97,6 +98,7 @@ public class AimAssistController {
         lastSlot = slot;
 
         if (!cfg.enabled || c.currentScreen != null || p.isSpectator() || !p.isAlive() || p.isGliding() || aimingItem(p)
+                || PlayerChaseClient.CONTROLLER.busy()
                 || AutoMaceClient.CONTROLLER.busy() || AutoClutchClient.CONTROLLER.busy()
                 || (cfg.weaponOnly && !isWeapon(p.getMainHandStack()) && axeSlot < 0)) {
             reset(p);

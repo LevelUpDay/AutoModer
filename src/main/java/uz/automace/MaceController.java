@@ -117,7 +117,7 @@ public class MaceController {
             MaceConfig.save();
             p.sendMessage(Text.literal(cfg.enabled ? "§aAuto Mace: ON" : "§cAuto Mace: OFF"), true);
         }
-        if (InvHelper.screenOpen(c)) {
+        if (InvHelper.screenOpen(c) || uz.playerchase.PlayerChaseClient.CONTROLLER.busy()) {   // Player Chase mace'ni o'zi uradi
             releaseUse(c);
             return;
         }

@@ -12,10 +12,8 @@ import uz.autocobweb.CobwebConfig;
 import uz.autoelytra.AutoElytraClient;
 import uz.automace.AutoMaceClient;
 import uz.automace.MaceConfig;
-import uz.autopotion.AutoPotionClient;
 import uz.autopvp.AutoPvpClient;
 import uz.autopvp.PvpConfig;
-import uz.autopotion.PotionConfig;
 import uz.autoelytra.ElytraConfig;
 import uz.autotnt.AutoTntClient;
 import uz.autotnt.AutoTntConfig;
@@ -144,7 +142,6 @@ public final class Modules {
         ElytraConfig.save();
         TotemConfig.save();
         CobwebConfig.save();
-        PotionConfig.save();
         BowAimConfig.save();
         FastPlaceConfig.save();
         StealerConfig.save();
@@ -166,7 +163,7 @@ public final class Modules {
         List<Module> l = new ArrayList<>();
 
         l.add(new Module("Spear Lunger", "Lunge nayza bilan avto jab (R) va nishonga uchib mace bilan urish (X)",
-                Module.Category.COMBAT, () -> Config.get().enabled, v -> Config.get().enabled = v, () -> {
+                Module.Category.PVP, () -> Config.get().enabled, v -> Config.get().enabled = v, () -> {
             Config c = Config.get();
             return List.of(
                     group("Tugmalar"),
@@ -214,7 +211,7 @@ public final class Modules {
         l.add(new Module("Auto PvP", "K bilan yoqing: eng yaqin dushman bilan to'liq avtomatik jang - hotbar/inventarda "
                 + "nima bo'lsa shuni ishlatadi (qilich/bolta/mace/nayza, pearl/wind charge/elytra), kerak bo'lsa o'zi "
                 + "ovqat yeydi va totem tanlaydi",
-                Module.Category.COMBAT, () -> PvpConfig.get().enabled, v -> PvpConfig.get().enabled = v, () -> {
+                Module.Category.PVP, () -> PvpConfig.get().enabled, v -> PvpConfig.get().enabled = v, () -> {
             PvpConfig c = PvpConfig.get();
             return List.of(
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (standart K)",
@@ -293,44 +290,46 @@ public final class Modules {
                     bool("HUD", "Ekranda nishon va holat", () -> c.hud, v -> c.hud = v));
         }));
 
-        l.add(new Module("Player Chase", "Tugma: eng yaqin (yoki pritseldagi) o'yinchiga elytra bilan tez uchib boradi, "
-                + "yetgach mace bilan uradi va o'zi o'chadi",
-                Module.Category.COMBAT, () -> PlayerChaseConfig.get().enabled, v -> PlayerChaseConfig.get().enabled = v, () -> {
+        l.add(new Module("Player Chase", "Yoqsangiz qochayotgan o'yinchiga yetib boradi (elytra + mace yoki pearl) va o'zi o'chadi",
+                Module.Category.PVP, () -> PlayerChaseConfig.get().enabled, v -> PlayerChaseConfig.get().enabled = v, () -> {
             PlayerChaseConfig c = PlayerChaseConfig.get();
             return List.of(
-                    key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi", PlayerChaseClient.keyToggle),
-                    key("Chase tugmasi", "Nishonga uchib boradi (yana bossangiz bekor qiladi)", PlayerChaseClient.keyChase),
+                    key(Setting.TOGGLE_KEY, "Bossangiz nishonga boradi, yana bossangiz to'xtaydi", PlayerChaseClient.keyChase),
                     group("Nishon"),
-                    choice("Nishon tanlash", "Qaysi o'yinchini tanlash", new String[] {"Eng yaqin", "Pritsel bo'yicha"},
+                    choice("Kimni quvadi", "Qaysi o'yinchini tanlash", new String[] {"Eng yaqin", "Pritseldagi"},
                             () -> Math.floorMod(c.targetSelect, 2), v -> c.targetSelect = v),
-                    num("Masofa", "Nishon qidirish (blok)", 10, 120, () -> c.range, v -> c.range = v, v -> v + " blok"),
+                    num("Masofa", "Shu masofagacha qidiradi", 10, 150, () -> c.range, v -> c.range = v, v -> v + " blok"),
                     bool("Do'stlarga emas", "/tntfriend ro'yxatidagilar", () -> c.ignoreFriends,
                             v -> c.ignoreFriends = v),
-                    group("Uchish"),
-                    num("Hujum balandligi", "Nishondan shuncha baland uchib, keyin sho'ng'iydi", 4, 40,
+                    group("Elytra"),
+                    bool("Elytra bilan uchsin", "Elytra va firework bo'lsa uchadi; tepasida yechib mace bilan tushadi",
+                            () -> c.useElytra, v -> c.useElytra = v),
+                    num("Hujum balandligi", "Nishondan shuncha baland uchadi (baland - kuchliroq mace)", 7, 40,
                             () -> c.attackHeight, v -> c.attackHeight = v, v -> v + " blok"),
-                    num("Yechish vaqti", "Yetib borishga shuncha tick qolganda elytrani yechadi", 1, 20,
-                            () -> c.unequipLead, v -> c.unequipLead = v, v -> v + " tick"),
                     num("Firework oralig'i", "Firework'lar orasida eng kami", 5, 60, () -> c.fireworkDelay,
                             v -> c.fireworkDelay = v, v -> v + " tick"),
                     num("Min durability", "Elytra shundan kam bo'lsa ishlatilmaydi", 1, 100, () -> c.minDurability,
                             v -> c.minDurability = v),
-                    bool("Wind charge bilan uchish", "Firework bo'lmasa oyoq ostiga wind charge - tepaga otilib uchadi",
-                            () -> c.windTakeoff, v -> c.windTakeoff = v),
-                    group("Zaxira"),
-                    bool("Pearl bilan (elytra bo'lmasa)", "Elytra/firework yo'q bo'lsa nishon tomonga pearl otadi",
-                            () -> c.pearlFallback, v -> c.pearlFallback = v),
+                    group("Pearl"),
+                    bool("Pearl bilan", "Elytra bo'lmasa: o'yinchi yugurib boradigan joyga oldindan otadi",
+                            () -> c.usePearl, v -> c.usePearl = v),
+                    num("Nechta pearl", "Bitta quvishda eng ko'pi", 1, 10, () -> c.maxPearls, v -> c.maxPearls = v,
+                            v -> v + " ta"),
                     group("Boshqa"),
-                    bool("Urgandan keyin o'chish", "Nishonga yetib urgach modul o'zi o'chadi", () -> c.autoOffAfterHit,
-                            v -> c.autoOffAfterHit = v),
-                    num("Vaqt limiti", "Eng ko'pi bilan shuncha tick ishlaydi", 40, 1000, () -> c.timeoutTicks,
-                            v -> c.timeoutTicks = v, v -> v + " tick"),
-                    bool("Xabarlar", "Chat xabarlari", () -> c.messages, v -> c.messages = v),
+                    bool("Inventardan olish", "Hotbar'da bo'lmasa E bilan inventardan oladi, keyin qaytaradi",
+                            () -> c.fromInventory, v -> c.fromInventory = v),
+                    bool("Yetganda urish", "Yerda yetib borsa qilich bilan bir marta uradi", () -> c.hitOnArrive,
+                            v -> c.hitOnArrive = v),
+                    num("Kamera tezligi", "Kichik - silliqroq va sekinroq burilish", 6, 40, () -> c.turnSpeed,
+                            v -> c.turnSpeed = v, v -> v + "°/tick"),
+                    num("Vaqt limiti", "Shuncha vaqtda yetolmasa to'xtaydi", 5, 90, () -> c.timeoutTicks / 20,
+                            v -> c.timeoutTicks = v * 20, v -> v + " sek"),
+                    bool("Xabarlar", "Ekran pastidagi xabarlar", () -> c.messages, v -> c.messages = v),
                     bool("HUD", "Ekranda nishon va holat", () -> c.hud, v -> c.hud = v));
         }));
 
         l.add(new Module("Auto Mace", "Tepadan tushayotganda kombo: spear zaryadi → qilich (qalqonga qarshi bolta) → mace eng kuchli paytda",
-                Module.Category.COMBAT, () -> MaceConfig.get().enabled, v -> MaceConfig.get().enabled = v, () -> {
+                Module.Category.PVP, () -> MaceConfig.get().enabled, v -> MaceConfig.get().enabled = v, () -> {
             MaceConfig c = MaceConfig.get();
             return List.of(
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi", AutoMaceClient.keyToggle),
@@ -376,7 +375,7 @@ public final class Modules {
         }));
 
         l.add(new Module("Pearl Boost", "H: pearl + uning yo'liga wind charge - havoga teleport (keyin mace)",
-                Module.Category.COMBAT, () -> PearlBoostConfig.get().enabled, v -> PearlBoostConfig.get().enabled = v, () -> {
+                Module.Category.PVP, () -> PearlBoostConfig.get().enabled, v -> PearlBoostConfig.get().enabled = v, () -> {
             PearlBoostConfig c = PearlBoostConfig.get();
             return List.of(
                     key("Pearl Boost tugmasi", "Qaragan tomonga pearl, keyin unga tegadigan wind charge (standart H)",
@@ -396,7 +395,7 @@ public final class Modules {
         }));
 
         l.add(new Module("Auto Totem", "Chap qo'lda totem bo'lmasa inventardan qo'yadi",
-                Module.Category.COMBAT, () -> TotemConfig.get().enabled, v -> TotemConfig.get().enabled = v, () -> {
+                Module.Category.PVP, () -> TotemConfig.get().enabled, v -> TotemConfig.get().enabled = v, () -> {
             TotemConfig c = TotemConfig.get();
             return List.of(
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", AutoTotemClient.keyToggle),
@@ -423,7 +422,7 @@ public final class Modules {
         }));
 
         l.add(new Module("Auto Cobweb", "Dushman oyog'iga, yo'liga va mace'ga qarshi cobweb; yiqilganda MLG",
-                Module.Category.COMBAT, () -> CobwebConfig.get().enabled, v -> CobwebConfig.get().enabled = v, () -> {
+                Module.Category.PVP, () -> CobwebConfig.get().enabled, v -> CobwebConfig.get().enabled = v, () -> {
             CobwebConfig c = CobwebConfig.get();
             return List.of(
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", AutoCobwebClient.keyToggle),
@@ -470,41 +469,8 @@ public final class Modules {
                     bool("HUD", "Ekranda cobweb soni", () -> c.hud, v -> c.hud = v));
         }));
 
-        l.add(new Module("Auto Potion", "Jon kam qolsa Healing splash'ni oyog'ingizga otib, darhol qaytadi",
-                Module.Category.COMBAT, () -> PotionConfig.get().enabled, v -> PotionConfig.get().enabled = v, () -> {
-            PotionConfig c = PotionConfig.get();
-            return List.of(
-                    key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", AutoPotionClient.keyToggle),
-                    group("Davolash"),
-                    num("Jon", "Shundan kam yoki teng bo'lsa otadi", 1, 19, () -> c.health, v -> c.health = v,
-                            v -> (v / 2.0) + " yurak"),
-                    bool("Absorption hisoblansin", "Sariq yuraklar ham jonga qo'shiladi", () -> c.countAbsorption,
-                            v -> c.countAbsorption = v),
-                    bool("Regeneration zaxira", "Healing bo'lmasa Regeneration damlamasini otadi", () -> c.useRegen,
-                            v -> c.useRegen = v),
-                    bool("Lingering ham", "Lingering damlamalarni ham ishlatadi", () -> c.useLingering,
-                            v -> c.useLingering = v),
-                    num("Kechikish", "Otishlar orasida", 1, 20, () -> c.cooldownTicks, v -> c.cooldownTicks = v,
-                            v -> v + " tick"),
-                    bool("Silent", "Kamera qimirlamaydi, pastga qarash faqat serverga ketadi (eng tez)", () -> c.silent,
-                            v -> c.silent = v),
-                    bool("To'xtatib otish", "Ovqat yeyayotgan / qalqon ushlab turgan bo'lsangiz ham", () -> c.interrupt,
-                            v -> c.interrupt = v),
-                    bool("Inventardan to'ldirish", "Hotbar'da tugasa inventardagini olib keladi", () -> c.refill,
-                            v -> c.refill = v),
-                    group("Buff damlamalar"),
-                    bool("Strength", "Strength effekti yo'q bo'lsa otadi", () -> c.buffStrength,
-                            v -> c.buffStrength = v),
-                    bool("Speed", "Speed effekti yo'q bo'lsa otadi", () -> c.buffSpeed, v -> c.buffSpeed = v),
-                    bool("Fire Resistance", "Yonayotgan / lavada bo'lsangiz", () -> c.buffFireRes,
-                            v -> c.buffFireRes = v),
-                    group("Boshqa"),
-                    bool("Xabarlar", "Damlama tugasa ogohlantiradi", () -> c.messages, v -> c.messages = v),
-                    bool("HUD", "Ekranda healing damlamalar soni", () -> c.hud, v -> c.hud = v));
-        }));
-
         l.add(new Module("Aim Assist", "Siz faqat yurasiz: pritselni eng yaqin nishon ortidan olib boradi, cooldownni kutib sakrab crit uradi",
-                Module.Category.COMBAT, () -> AimAssistConfig.get().enabled, v -> AimAssistConfig.get().enabled = v, () -> {
+                Module.Category.PVP, () -> AimAssistConfig.get().enabled, v -> AimAssistConfig.get().enabled = v, () -> {
             AimAssistConfig c = AimAssistConfig.get();
             return List.of(
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", AimAssistClient.keyToggle),
@@ -557,13 +523,13 @@ public final class Modules {
                     bool("HUD", "Ekranda nishon va holat", () -> c.hud, v -> c.hud = v));
         }));
 
-        l.add(new Module("Bow Aim", "Kamon/arbalet/trident bilan pritselga eng yaqin nishonni o'zi oladi",
-                Module.Category.COMBAT, () -> BowAimConfig.get().enabled, v -> BowAimConfig.get().enabled = v, () -> {
+        l.add(new Module("Bow Aim", "Kamon tortganda pritselga yaqin o'yinchiga aniq mo'ljallaydi (harakati, ping va o'q tushishi bilan)",
+                Module.Category.PVP, () -> BowAimConfig.get().enabled, v -> BowAimConfig.get().enabled = v, () -> {
             BowAimConfig c = BowAimConfig.get();
             return List.of(
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", BowAimClient.keyToggle),
                     group("Nishon"),
-                    num("FOV", "Pritseldan shuncha gradus ichidagi eng yaqini", 5, 180, () -> c.fov, v -> c.fov = v,
+                    num("Pritselga yaqinlik", "Nishon shundan uzoq bo'lsa modul aralashmaydi", 3, 60, () -> c.fov, v -> c.fov = v,
                             v -> v + "°"),
                     num("Masofa", "Eng uzoq masofa", 10, 150, () -> c.range, v -> c.range = v, v -> v + " blok"),
                     choice("Qayerga", "Nishonning qaysi joyiga", new String[] {"Gavda", "Bosh", "Oyoq"},
@@ -581,8 +547,10 @@ public final class Modules {
                             v -> c.predict = v),
                     bool("O'z tezligim", "Yugurib otganda o'z tezligingizni ham hisobga oladi", () -> c.selfVelocity,
                             v -> c.selfVelocity = v),
-                    bool("Silliq burilish", "Anti-cheat burilish sozlamalari bilan (OFF - bir zumda)", () -> c.smooth,
-                            v -> c.smooth = v),
+                    num("Kamera tezligi", "Kichik - silliqroq va sekinroq burilish", 3, 30, () -> c.turnSpeed,
+                            v -> c.turnSpeed = v, v -> v + "°/tick"),
+                    num("Qachon boshlaydi", "Kamon shuncha % tortilganda pritselni ola boshlaydi", 0, 90, () -> c.startCharge,
+                            v -> c.startCharge = v, v -> v + "%"),
                     bool("Trident", "Trident otganda ham", () -> c.trident, v -> c.trident = v),
                     group("Otish"),
                     bool("O'zi otsin", "Kamon tortilib nishonga qaraganda o'zi qo'yib yuboradi", () -> c.autoShoot,
@@ -591,7 +559,7 @@ public final class Modules {
                             v -> c.shootCharge = v, v -> v + "%"),
                     bool("Arbalet ham", "O'qlangan arbaletni nishonga qaraganda otadi", () -> c.crossbowShoot,
                             v -> c.crossbowShoot = v),
-                    bool("HUD", "Ekranda nishon va masofa", () -> c.hud, v -> c.hud = v));
+                    bool("HUD", "Ekranda nishon; yashil OTING - hozir qo'yib yuborsangiz tegadi", () -> c.hud, v -> c.hud = v));
         }));
 
         l.add(new Module("Auto Elytra", "Firework bosilganda elytra'ni kiyadi, ochadi va firework'ga qaytadi",
@@ -696,7 +664,7 @@ public final class Modules {
 
         l.add(new Module("Auto TNT Cart", "Qo'lda rail, o'ng tugmani yerga qarab bosib turing - rail, TNT minecart, "
                 + "olov/kamon bilan yoqish - hammasi avtomatik, qo'yib yuborsangiz to'xtaydi",
-                Module.Category.WORLD, () -> AutoTntConfig.get().enabled, v -> AutoTntConfig.get().enabled = v, () -> {
+                Module.Category.PVP, () -> AutoTntConfig.get().enabled, v -> AutoTntConfig.get().enabled = v, () -> {
             AutoTntConfig c = AutoTntConfig.get();
             AutoTntConfig.Profile p = c.p();
             return List.of(
@@ -741,7 +709,7 @@ public final class Modules {
         }));
 
         l.add(new Module("Fast Place", "O'ng tugmani bosib turganda bloklar tez qo'yiladi (vanilla 4 tick)",
-                Module.Category.WORLD, () -> FastPlaceConfig.get().enabled, v -> FastPlaceConfig.get().enabled = v, () -> {
+                Module.Category.MOVEMENT, () -> FastPlaceConfig.get().enabled, v -> FastPlaceConfig.get().enabled = v, () -> {
             FastPlaceConfig c = FastPlaceConfig.get();
             return List.of(
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", FastPlaceClient.keyToggle),
@@ -754,7 +722,7 @@ public final class Modules {
         }));
 
         l.add(new Module("Chest Stealer", "Sandiq ochilganda faqat tanlangan itemlarni o'zi oladi",
-                Module.Category.WORLD, () -> StealerConfig.get().enabled, v -> StealerConfig.get().enabled = v, () -> {
+                Module.Category.MOVEMENT, () -> StealerConfig.get().enabled, v -> StealerConfig.get().enabled = v, () -> {
             StealerConfig c = StealerConfig.get();
             return List.of(
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", ChestStealerClient.keyToggle),
@@ -776,7 +744,7 @@ public final class Modules {
 
         l.add(new Module("Auto Vault", "Trial chamber: vault'ga qarab turadi va ichida ro'yxatdagi item ko'ringandagina "
                 + "kalitni tiqadi. Ko'ringan item tushishi serverga bog'liq (vanilla'da mukofot alohida tanlanadi)",
-                Module.Category.WORLD, () -> VaultConfig.get().enabled, v -> VaultConfig.get().enabled = v, () -> {
+                Module.Category.MOVEMENT, () -> VaultConfig.get().enabled, v -> VaultConfig.get().enabled = v, () -> {
             VaultConfig c = VaultConfig.get();
             return List.of(
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", AutoVaultClient.keyToggle),
@@ -920,7 +888,7 @@ public final class Modules {
         }));
 
         l.add(new Module("Crystal HUD", "Dushmanga eng ko'p zarar beradigan crystal joylarini ko'rsatadi (o'zingiz qo'yasiz)",
-                Module.Category.COMBAT, () -> CrystalHudConfig.get().enabled, v -> CrystalHudConfig.get().enabled = v, () -> {
+                Module.Category.PVP, () -> CrystalHudConfig.get().enabled, v -> CrystalHudConfig.get().enabled = v, () -> {
             CrystalHudConfig c = CrystalHudConfig.get();
             return List.of(
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi", CrystalHudClient.keyToggle),
@@ -1044,9 +1012,7 @@ public final class Modules {
             Config c = Config.get();
             return List.of(
                     key("Menyu tugmasi", "ClickGUI'ni ochadigan tugma", SpearLungerClient.keySettings),
-                    choice("Rang", "Asosiy rang", Theme.ACCENT_NAMES, () -> c.guiAccent, v -> c.guiAccent = v),
-                    action("Panellarni joyiga qaytarish", "Sudralgan panellar boshlang'ich joyiga qaytadi",
-                            () -> c.guiPanels.clear()));
+                    choice("Rang", "Asosiy rang", Theme.ACCENT_NAMES, () -> c.guiAccent, v -> c.guiAccent = v));
         }));
         return l;
     }

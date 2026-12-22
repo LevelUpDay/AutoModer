@@ -75,7 +75,7 @@ public final class Rotations {
     }
 
     /** Vanilla sichqoncha harakatining eng kichik qadami (Mouse.updateMouse formulasi). */
-    private static float gcd() {
+    static float gcd() {
         double s = MinecraftClient.getInstance().options.getMouseSensitivity().getValue();
         double f = s * 0.6 + 0.2;
         return (float) Math.max(f * f * f * 8.0 * 0.15, 0.01);

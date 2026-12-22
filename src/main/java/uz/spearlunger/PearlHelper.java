@@ -39,6 +39,14 @@ public final class PearlHelper {
         return true;
     }
 
+    /** aimAt kabi, lekin {yaw, pitch, uchish ticki}; tolerance - kutilgan nuqtadan qancha chetga tushsa ham bo'ladi. */
+    public static float[] plan(MinecraftClient c, ClientPlayerEntity p, Vec3d target, double tolerance) {
+        Vec3d start = spawnPos(p), add = shooterVelocity(p);
+        Aim aim = solve(start, target, add);
+        if (aim == null || !verify(c.world, p, start, aim, add, target, tolerance)) return null;
+        return new float[] {aim.yaw, aim.pitch, aim.ticks};
+    }
+
     /** Hozirgi joydan target'ga pearl qaysi {yaw, pitch} bilan otilishi kerak; yetib bormasa null. */
     public static float[] aimAt(MinecraftClient c, ClientPlayerEntity p, Vec3d target) {
         Vec3d start = spawnPos(p), add = shooterVelocity(p);

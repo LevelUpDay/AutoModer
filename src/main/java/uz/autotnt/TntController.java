@@ -67,6 +67,11 @@ public class TntController {
     private int pendingTicks = 0;
     private boolean drawing = false;      // kamonni o'zimiz tortib turibmiz (useKey bosilgan, ignition uchun)
 
+    /** Hozir rail/minecart/yoqish bajarilyapti - Bow Aim kabi modullar kameraga tegmasin. */
+    public boolean busy() {
+        return !steps.isEmpty() || pendingRail != null || drawing;
+    }
+
     // ------------------------------------------------------------ tick
     public void tick(MinecraftClient client) {
         ClientPlayerEntity p = client.player;

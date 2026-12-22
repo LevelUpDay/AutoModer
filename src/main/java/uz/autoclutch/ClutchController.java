@@ -241,7 +241,7 @@ public class ClutchController {
 
     /** Mace bilan dushman ustiga tushyapmiz: zarbaning o'zi yiqilishni bekor qiladi, clutch esa uni buzadi. */
     private static boolean maceDive(ClientWorld w, ClientPlayerEntity p, Landing l) {
-        if (AutoMaceClient.CONTROLLER.busy()) return true;
+        if (AutoMaceClient.CONTROLLER.busy() || uz.playerchase.PlayerChaseClient.CONTROLLER.diving(p)) return true;
         return p.getMainHandStack().isOf(Items.MACE) && !w.getEntitiesByClass(LivingEntity.class, l.box.expand(3),
                 e -> e != p && e.isAlive() && !e.isSpectator()).isEmpty();
     }
