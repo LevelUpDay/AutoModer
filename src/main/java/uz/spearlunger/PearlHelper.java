@@ -39,6 +39,14 @@ public final class PearlHelper {
         return true;
     }
 
+    /** Hozirgi joydan target'ga pearl qaysi {yaw, pitch} bilan otilishi kerak; yetib bormasa null. */
+    public static float[] aimAt(MinecraftClient c, ClientPlayerEntity p, Vec3d target) {
+        Vec3d start = spawnPos(p), add = shooterVelocity(p);
+        Aim aim = solve(start, target, add);
+        if (aim == null || !verify(c.world, p, start, aim, add, target, 2.5)) return null;
+        return new float[] {aim.yaw, aim.pitch};
+    }
+
     // ------------------------------------------------------------ otish
     /** Yo'nalishni faqat otish paketiga yozib otadi va qarashni darhol qaytaradi. */
     private static void throwPearl(MinecraftClient c, ClientPlayerEntity p, Hand hand, Aim aim) {

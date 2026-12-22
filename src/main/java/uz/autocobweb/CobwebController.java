@@ -90,6 +90,7 @@ public class CobwebController {
             plan = null;
             firstWeb = null;
             borrowed = null;
+            antiWeb.reset();
             return;
         }
         CobwebConfig cfg = CobwebConfig.get();
@@ -104,6 +105,7 @@ public class CobwebController {
         if (!cfg.enabled) {
             firstWeb = null;
             finish(c, p);
+            antiWeb.cancel(c, p);
             return;
         }
         if (phase == Phase.AIM && inWeb(c.world, p)) abort(c, p);   // o'zimiz ilindik - avval chiqamiz
@@ -116,7 +118,8 @@ public class CobwebController {
                 else if (--returnIn <= 0) finish(c, p);
             }
             case IDLE -> {
-                if (cfg.antiWeb && antiWeb.tick(c, p, cfg)) return;   // ipdan chiqyapmiz
+                if (!cfg.antiWeb) antiWeb.cancel(c, p);
+                else if (antiWeb.tick(c, p, cfg)) return;   // ipdan chiqyapmiz
                 if (firstWeb != null && !followAlive(c.world)) {
                     firstWeb = null;
                     finish(c, p);   // 2-qavat uchun ushlab turilgan cobweb joyiga

@@ -489,7 +489,7 @@ public final class Modules {
                     group("Himoya"),
                     bool("Anti-mace", "Ustingizdan tushayotgan dushman bo'lsa boshingiz ustiga", () -> c.antiMace,
                             v -> c.antiMace = v),
-                    bool("Anti-web", "Ipga ilinsangiz: suv paqiri bilan ipni yo'q qiladi, suvni qaytarib oladi. Hech qachon qilich/qaychi bilan kesmaydi",
+                    bool("Anti-web", "Ipga ilinsangiz: suv paqirini tanlab ipga quyadi, ip yuvilgach suvni qaytarib oladi. Hech qachon qilich/qaychi bilan kesmaydi",
                             () -> c.antiWeb, v -> c.antiWeb = v),
                     bool("Anti-web: pearl", "Suv bo'lmasa (yoki Nether'da): qarab turgan tomonga ender pearl otib ipdan chiqib ketadi",
                             () -> c.antiWebPearl, v -> c.antiWebPearl = v),
