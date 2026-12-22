@@ -3,7 +3,7 @@
   "id": "automod",
   "version": "${version}",
   "name": "AutoMod - Utility Pack",
-  "description": "Auto Lunge, Auto PvP, Auto Mace (kombo), Elytra PvP, Player Chase, Crystal HUD, Pearl Boost, Auto TNT, Auto Elytra, Auto Totem, Auto Cobweb, Auto Bridge, Auto Potion, Aim Assist, Bow Aim, Anchor Guard, Fast Place, Auto Clutch, Chest Stealer, Auto Vault, Nametags+, NoRender, Pearl Tracker, Arraylist va Meteor uslubidagi ClickGUI (O).",
+  "description": "Auto Lunge, Auto PvP, Auto Mace (kombo), Elytra PvP, Player Chase, Crystal HUD, Pearl Boost, Auto TNT, Auto Elytra, Auto Totem, Auto Cobweb, Auto Bridge, Auto Potion, Aim Assist, Bow Aim, Fast Place, Auto Clutch, Chest Stealer, Auto Vault, Nametags+, NoRender, Pearl Tracker, Arraylist va Meteor uslubidagi ClickGUI (O).",
   "authors": [
     "LevelUpDay"
   ],
@@ -20,7 +20,6 @@
       "uz.autopotion.AutoPotionClient",
       "uz.bowaim.BowAimClient",
       "uz.fastplace.FastPlaceClient",
-      "uz.anchorguard.AnchorGuardClient",
       "uz.cheststealer.ChestStealerClient",
       "uz.nametags.NametagsClient",
       "uz.autoclutch.AutoClutchClient",

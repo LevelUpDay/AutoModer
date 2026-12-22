@@ -2,8 +2,6 @@ package uz.spearlunger.gui;
 
 import uz.aimassist.AimAssistClient;
 import uz.aimassist.AimAssistConfig;
-import uz.anchorguard.AnchorGuardClient;
-import uz.anchorguard.AnchorGuardConfig;
 import uz.autobridge.AutoBridgeClient;
 import uz.autobridge.BridgeConfig;
 import uz.autobridge.BridgeStyle;
@@ -149,7 +147,6 @@ public final class Modules {
         PotionConfig.save();
         BowAimConfig.save();
         FastPlaceConfig.save();
-        AnchorGuardConfig.save();
         StealerConfig.save();
         NametagsConfig.save();
         ClutchConfig.save();
@@ -384,11 +381,14 @@ public final class Modules {
             return List.of(
                     key("Pearl Boost tugmasi", "Qaragan tomonga pearl, keyin unga tegadigan wind charge (standart H)",
                             PearlBoostClient.keyBoost),
-                    choice("Wind charge qachon", "Pearl eng balandga chiqqanda (eng baland teleport) yoki iloji boricha tez",
+                    choice("Wind charge qachon", "Pearl eng baland nuqtasida (eng baland teleport) yoki iloji boricha tez",
                             new String[] {"Eng balandda", "Tez"}, () -> Math.floorMod(c.timing, 2), v -> c.timing = v),
-                    bool("Ping tuzatish", "Ping'ni hisobga oladi (serverda pearl client'dagidan oldinda)", () -> c.autoPing,
-                            v -> c.autoPing = v),
-                    num("Qo'shimcha tuzatish", "Wind charge pearl'dan oldin o'tib ketsa +, orqada qolsa -", -3, 5,
+                    choice("Pearl qayerga", "Qaragan tomonga, tik yuqoriga (mace uchun) yoki oldinga-yuqoriga",
+                            new String[] {"Qaragan tomonga", "Tik yuqoriga", "60° tepaga"},
+                            () -> Math.floorMod(c.direction, 3), v -> c.direction = v),
+                    num("Tegmasa qayta otish", "Pearl hali havoda bo'lsa yana wind charge otadi", 0, 4, () -> c.retries,
+                            v -> c.retries = v, v -> v == 0 ? "yo'q" : v + " marta"),
+                    num("Qo'shimcha tuzatish", "Ping endi o'zi o'lchanadi - 0 da qoldiring", -3, 3,
                             () -> c.latencyOffset, v -> c.latencyOffset = v, v -> (v > 0 ? "+" : "") + v + " tick"),
                     bool("Inventardan olish", "Hotbar'da bo'lmasa inventardan (keyin joyiga qaytaradi)",
                             () -> c.fromInventory, v -> c.fromInventory = v),
@@ -592,26 +592,6 @@ public final class Modules {
                     bool("Arbalet ham", "O'qlangan arbaletni nishonga qaraganda otadi", () -> c.crossbowShoot,
                             v -> c.crossbowShoot = v),
                     bool("HUD", "Ekranda nishon va masofa", () -> c.hud, v -> c.hud = v));
-        }));
-
-        l.add(new Module("Anchor Guard", "Anchor qo'yganingizda oldiga bitta blok qo'yadi - portlash zarari kamayadi",
-                Module.Category.COMBAT, () -> AnchorGuardConfig.get().enabled, v -> AnchorGuardConfig.get().enabled = v, () -> {
-            AnchorGuardConfig c = AnchorGuardConfig.get();
-            return List.of(
-                    key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", AnchorGuardClient.keyToggle),
-                    bool("Anchor qo'yganda", "Anchor qo'ysangiz o'sha zahoti oraga bitta blok (qarab qo'yadi va qaytadi)",
-                            () -> c.onPlace, v -> c.onPlace = v),
-                    bool("Ikki qavat", "Bosh balandligiga ham (odatda bitta yetadi)", () -> c.twoHigh,
-                            v -> c.twoHigh = v),
-                    bool("Dushman anchor'lari", "Yaqinda zaryadlangan anchor bo'lsa oldindan to'sadi", () -> c.proactiveScan,
-                            v -> c.proactiveScan = v),
-                    num("Radius", "Dushman anchor'larini qidirish", 2, 8, () -> c.radius, v -> c.radius = v,
-                            v -> v + " blok"),
-                    bool("Faqat obsidian", "OFF - istalgan to'liq blok (obsidian afzal)", () -> c.obsidianOnly,
-                            v -> c.obsidianOnly = v),
-                    bool("Inventardan olish", "Hotbar'da bo'lmasa inventardan", () -> c.fromInventory,
-                            v -> c.fromInventory = v),
-                    bool("Xabarlar", "Action bar xabarlari", () -> c.messages, v -> c.messages = v));
         }));
 
         l.add(new Module("Auto Elytra", "Firework bosilganda elytra'ni kiyadi, ochadi va firework'ga qaytadi",
@@ -866,35 +846,77 @@ public final class Modules {
                     bool("Pop xabari", "Chatga \"X totem ishlatdi\"", () -> c.popChat, v -> c.popChat = v));
         }));
 
-        l.add(new Module("NoRender", "Olovni kichik, suv/lava ichini tiniq, totem/portlash/silkinish va boshqalarni o'chiradi",
+        l.add(new Module("NoRender", "Ekranni to'sadigan narsalarni olib tashlaydi: olov, tuman, qorayish, yomg'ir, zarrachalar. "
+                + "ON = olib tashlanadi, OFF = o'yindagidek",
                 Module.Category.RENDER, () -> NoRenderConfig.get().enabled, v -> NoRenderConfig.get().enabled = v, () -> {
             NoRenderConfig c = NoRenderConfig.get();
+            String[] fire = {"O'yindagidek", "Kichik", "Yo'q"};
             return List.of(
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi", NoRenderClient.keyToggle),
                     group("Olov"),
-                    choice("Olov", "Ekrandagi olov: past (crystal PvP uchun yaxshi) yoki umuman yo'q",
-                            new String[] {"Vanilla", "Past", "Yo'q"}, () -> Math.floorMod(c.fire, 3), v -> c.fire = v),
-                    num("Qancha past", "Past olov qancha tushiriladi", 10, 80, () -> c.fireLower, v -> c.fireLower = v,
-                            v -> v + "%"),
-                    group("Tuman va qatlamlar"),
-                    bool("Suv tumani", "Suv ichida hamma narsa tiniq ko'rinadi", () -> c.waterFog, v -> c.waterFog = v),
-                    bool("Suv ostidagi qatlam", "Ko'k ekran qatlami", () -> c.underwaterOverlay,
+                    choice("Ekranimdagi olov", "O'zingiz yonayotganda ekranni yopadigan olov", fire,
+                            () -> Math.floorMod(c.screenFire, 3), v -> c.screenFire = v),
+                    choice("Yonayotgan o'yinchilar", "O'yinchi va moblar ustidagi olov (F5 da o'zingizniki ham)", fire,
+                            () -> Math.floorMod(c.entityFire, 3), v -> c.entityFire = v),
+                    choice("Yerdagi olov", "Yerda yonayotgan olov va soul olov bloklari (crystal PvP)", fire,
+                            () -> Math.floorMod(c.blockFire, 3), v -> c.blockFire = v),
+                    num("Kichik olov balandligi", "\"Kichik\" tanlangan olovlar asl balandligining necha foizi", 10, 80,
+                            () -> c.fireSize, v -> c.fireSize = v, v -> v + "%"),
+                    group("Suv va lava ichida"),
+                    bool("Suv tumani", "Suv ostida uzoqqacha tiniq ko'rinadi", () -> c.waterFog, v -> c.waterFog = v),
+                    bool("Suvning ko'k qatlami", "Suv ostida ekran ustidagi ko'k rasm", () -> c.underwaterOverlay,
                             v -> c.underwaterOverlay = v),
-                    bool("Lava tumani", "Lava ichida ko'rish", () -> c.lavaFog, v -> c.lavaFog = v),
-                    bool("Blindness/Darkness", "Ko'rlik va darkness tumani", () -> c.effectFog, v -> c.effectFog = v),
-                    bool("Powder snow", "Powder snow tumani", () -> c.powderSnowFog, v -> c.powderSnowFog = v),
-                    bool("Blok ichida", "Blok ichida qolgandagi qora ekran", () -> c.inWall, v -> c.inWall = v),
-                    bool("Qovoq qatlami", "Qovoq / powder snow ekran qatlami", () -> c.pumpkin, v -> c.pumpkin = v),
-                    bool("Vignette", "Ekran chetlari qorayishi", () -> c.vignette, v -> c.vignette = v),
-                    group("Effektlar"),
-                    bool("Zarba silkinishi", "Zarba yeganda kamera silkinmaydi", () -> c.hurtCam, v -> c.hurtCam = v),
-                    bool("Totem animatsiyasi", "Ekranni yopadigan totem animatsiyasi", () -> c.totemAnimation,
+                    bool("Suv zarrachalari", "Pufakcha, sachratqi, tomchi", () -> c.waterParticles,
+                            v -> c.waterParticles = v),
+                    bool("Lava tumani", "Lava ichida atrof ko'rinadi", () -> c.lavaFog, v -> c.lavaFog = v),
+                    bool("Lava zarrachalari", "Lavadan sachraydigan uchqun va tomchilar", () -> c.lavaParticles,
+                            v -> c.lavaParticles = v),
+                    bool("Powder snow tumani", "Yumshoq qor ichidagi oq tuman", () -> c.powderSnowFog,
+                            v -> c.powderSnowFog = v),
+                    group("Qorayish"),
+                    bool("Warden qorayishi", "Darkness effekti: ekran qorayib-yorishmaydi", () -> c.darkness,
+                            v -> c.darkness = v),
+                    bool("Ko'rlik (Blindness)", "Ko'rlik effektida ham uzoqni ko'rasiz", () -> c.blindness,
+                            v -> c.blindness = v),
+                    group("Ob-havo va havo"),
+                    bool("Yomg'ir va qor", "Yog'in chizilmaydi (ovozi qoladi)", () -> c.weather, v -> c.weather = v),
+                    bool("Yomg'irda qoraygan osmon", "Yomg'ir va momaqaldiroqda osmon ochiq kundagidek yorug'",
+                            () -> c.stormSky, v -> c.stormSky = v),
+                    bool("Havodagi tuman", "Nether, boss va uzoqdagi tuman", () -> c.airFog, v -> c.airFog = v),
+                    group("Ko'rinmas o'yinchilar"),
+                    bool("Ko'rinmaslarni ko'rsatish", "Ko'rinmaslik iksiri ichganlar yarim shaffof ko'rinadi",
+                            () -> c.showInvisible, v -> c.showInvisible = v),
+                    num("Qanchalik aniq", "Ko'rinmas o'yinchi qanchalik quyuq chizilsin", 15, 100, () -> c.invisibleAlpha,
+                            v -> c.invisibleAlpha = v, v -> v + "%"),
+                    group("Ekranni yopadigan narsalar"),
+                    bool("Totem animatsiyasi", "Totem ishlaganda ekran o'rtasida aylanadigan totem", () -> c.totemAnimation,
                             v -> c.totemAnimation = v),
-                    bool("Portal/nausea", "Portal va bosh aylanishi effekti", () -> c.portalNausea,
+                    bool("Zarba silkinishi", "Zarba yeganda kamera qiyshaymaydi", () -> c.hurtCam, v -> c.hurtCam = v),
+                    bool("Portal va bosh aylanishi", "Portal rasmi va nausea effekti", () -> c.portalNausea,
                             v -> c.portalNausea = v),
-                    bool("Portlash zarrachalari", "Crystal/anchor/TNT portlash zarrachalari (FPS va ko'rish)",
-                            () -> c.explosions, v -> c.explosions = v),
-                    bool("Ob-havo", "Yomg'ir va qor", () -> c.weather, v -> c.weather = v));
+                    bool("Qovoq va muz qatlami", "Boshdagi qovoq va yumshoq qordagi muz rasmi", () -> c.pumpkin,
+                            v -> c.pumpkin = v),
+                    bool("Blok ichidagi qora ekran", "Blok ichida qolganda ekranni yopadigan rasm", () -> c.inWall,
+                            v -> c.inWall = v),
+                    bool("Qoraygan chetlar", "Ekran chetidagi soya (vignette)", () -> c.vignette, v -> c.vignette = v),
+                    bool("Elder Guardian yuzi", "Ekranga chiqadigan qo'rqinchli baliq", () -> c.elderGuardian,
+                            v -> c.elderGuardian = v),
+                    group("Zarrachalar"),
+                    bool("Portlash", "Crystal, anchor, TNT portlashi (FPS ham oshadi)", () -> c.explosions,
+                            v -> c.explosions = v),
+                    bool("Totem uchqunlari", "Totem ishlagandagi yashil-sariq uchqunlar", () -> c.totemParticles,
+                            v -> c.totemParticles = v),
+                    choice("Iksir pufakchalari", "Iksir ichgan o'yinchi atrofidagi rangli pufakchalar",
+                            new String[] {"O'yindagidek", "O'zimnikisiz", "Yo'q"},
+                            () -> Math.floorMod(c.potionParticles, 3), v -> c.potionParticles = v),
+                    bool("Tutun", "Olov, lava va gulxan tutuni", () -> c.smoke, v -> c.smoke = v),
+                    bool("Wind charge shamoli", "Wind charge va mace shamol to'lqini", () -> c.wind, v -> c.wind = v),
+                    bool("Raketa uchqunlari", "Elytra raketasi va salyut uchqunlari", () -> c.fireworks,
+                            v -> c.fireworks = v),
+                    group("Tez sozlash"),
+                    action("Tavsiya etilgan", "Hamma bandni PvP uchun qulay holatga qaytaradi", c::recommended),
+                    action("Hammasini olib tashlash", "Yuqoridagi hamma narsa ko'rinmaydi", () -> c.setAll(true)),
+                    action("Hammasi o'yindagidek", "Hech narsa olib tashlanmaydi", () -> c.setAll(false)));
         }));
 
         l.add(new Module("Crystal HUD", "Dushmanga eng ko'p zarar beradigan crystal joylarini ko'rsatadi (o'zingiz qo'yasiz)",

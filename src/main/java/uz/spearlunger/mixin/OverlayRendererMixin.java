@@ -15,17 +15,22 @@ import uz.norender.NoRenderConfig;
 /** NoRender: past olov, suv ostidagi va blok ichidagi qatlam, totem animatsiyasi. */
 @Mixin(InGameOverlayRenderer.class)
 public class OverlayRendererMixin {
-    /** Olov chizilishidan oldin pastga suramiz (yoki umuman chizmaymiz)... */
+    /** Olov tekisligida (z = -0.5, qo'l FOV'i 70) ekranning pastki cheti. */
+    private static final float SCREEN_BOTTOM = -0.35f;
+
+    /** Olov chizilishidan oldin kichraytiramiz (yoki umuman chizmaymiz)... */
     @Inject(method = "renderFireOverlay", at = @At("HEAD"), cancellable = true, require = 0)
     private static void spearlunger$fireHead(MatrixStack matrices, VertexConsumerProvider consumers, Sprite sprite,
                                              CallbackInfo ci) {
-        NoRenderConfig cfg = NoRenderConfig.get();
-        int mode = cfg.enabled ? cfg.fire : 0;
-        if (mode == 2) {
+        int mode = NoRenderConfig.mode(NoRenderConfig.get().screenFire);
+        if (mode == NoRenderConfig.NONE) {
             ci.cancel();
-        } else if (mode == 1) {
+        } else if (mode == NoRenderConfig.SMALL) {
+            // Ekranning pastki chetiga "yopishtirib" siqamiz: olov past, lekin yonayotganingiz ko'rinib turadi
             matrices.push();
-            matrices.translate(0.0f, -cfg.fireLower / 100.0f, 0.0f);
+            matrices.translate(0.0f, SCREEN_BOTTOM, 0.0f);
+            matrices.scale(1.0f, NoRenderConfig.fireScale(), 1.0f);
+            matrices.translate(0.0f, -SCREEN_BOTTOM, 0.0f);
         }
     }
 
@@ -33,8 +38,7 @@ public class OverlayRendererMixin {
     @Inject(method = "renderFireOverlay", at = @At("RETURN"), require = 0)
     private static void spearlunger$fireReturn(MatrixStack matrices, VertexConsumerProvider consumers, Sprite sprite,
                                                CallbackInfo ci) {
-        NoRenderConfig cfg = NoRenderConfig.get();
-        if (cfg.enabled && cfg.fire == 1) matrices.pop();
+        if (NoRenderConfig.mode(NoRenderConfig.get().screenFire) == NoRenderConfig.SMALL) matrices.pop();
     }
 
     @Inject(method = "renderUnderwaterOverlay", at = @At("HEAD"), cancellable = true, require = 0)

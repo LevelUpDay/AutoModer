@@ -2,7 +2,6 @@ package uz.pearlboost;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
 import net.minecraft.item.Item;
@@ -27,16 +26,19 @@ import uz.spearlunger.InvHelper;
  *    solishtiriladi (k = 0 - otilgan tick);
  *  - pearl: v = (v - 0.03) * 0.99, keyin harakat; wind charge: o'zgarmas 1.5 tezlik, (x, ko'z Y, z)dan chiqadi;
  *  - ikkalasi ham otuvchining oxirgi tick harakatini oladi (yerda turganda Y'siz);
- *  - client'dagi pearl serverdagidan ping qadar orqada, bizning paketimiz ham ping/2 da yetadi - shuni tuzatamiz.
- * "Eng balandda" rejimida pearl kesmasi aynan cho'qqi atrofida wind charge bilan uchrashadigan tickni kutamiz.
+ *  - kechikish: bizning paketlar serverga bir xil kechikib boradi, demak wind charge paketi yetganda serverdagi
+ *    pearl'ning yoshi = pearl otilgandan beri o'tgan tick. Client'dagi pearl esa butun yo'l (borib-kelish) qadar
+ *    yoshroq. Farqi aniq o'lchanadi - o'yinchilar ro'yxatidagi taxminiy ping kerak emas.
+ *  - pearl qutining ichida boshlagan tick hisoblanmaydi - u tashqaridan kirishi kerak (evaluate'ga qarang).
  *
  * Odamdek: pearl/wind charge avval hotbar'dan TANLANADI, faqat keyingi tickda ishlatiladi.
  */
 public class PearlBoostController {
     private static final double PEARL_GRAVITY = 0.03, DRAG = 0.99;
     private static final double WIND_SPEED = 1.5;
-    /** Wind charge hitbox markazi uning pozitsiyasidan shuncha yuqorida (0.3125 / 2). */
     private static final double WIND_HALF = 0.15625;
+    /** Wind charge qutisi pozitsiyasidan 0.15 pastda boshlanadi: markazi deyarli pozitsiyaning o'zi. */
+    private static final double WIND_CENTER = WIND_HALF - 0.15;
 
     private enum Phase { IDLE, PREP_PEARL, WAIT_PEARL, WAIT_HIT }
 
@@ -48,6 +50,13 @@ public class PearlBoostController {
     private EnderPearlEntity pearl = null;
     private Vec3d thrownFrom = null;
     private int checkTicks = 0;
+    /** Pearl otilgandan beri o'tgan tick va shu paytgacha otilgan wind charge'lar. */
+    private int sinceThrow = 0, shots = 0;
+    private double shotHeight = 0;
+    /** Rejalangan otish ticki (sinceThrow bo'yicha, -1 = reja yo'q). */
+    private int fireAt = -1;
+    private Shot planned = null;
+    private int pathAge = 0;
     private final java.util.List<int[]> borrowed = new java.util.ArrayList<>();
 
     public void tick(MinecraftClient c) {
@@ -60,6 +69,7 @@ public class PearlBoostController {
         PearlBoostConfig cfg = PearlBoostConfig.get();
         boolean pressed = false;
         while (PearlBoostClient.keyBoost.wasPressed()) pressed = true;
+        sinceThrow++;
         if (InvHelper.screenOpen(c)) return;
 
         if (pressed) {
@@ -67,7 +77,11 @@ public class PearlBoostController {
                 finish(c, p, "§ePearl Boost: bekor qilindi");
                 return;
             }
-            if (cfg.enabled) begin(c, p, null, null);
+            if (cfg.enabled) begin(c, p, null, switch (Math.floorMod(cfg.direction, 3)) {
+                case 1 -> -89.9f;
+                case 2 -> -60.0f;
+                default -> null;
+            });
             return;
         }
         switch (phase) {
@@ -129,6 +143,9 @@ public class PearlBoostController {
         pearl = null;
         phase = Phase.WAIT_PEARL;
         ticks = 0;
+        sinceThrow = 0;
+        shots = 0;
+        fireAt = -1;
         heldTicks = 0;
         say(p, "§dPearl Boost: pearl");
     }
@@ -150,130 +167,160 @@ public class PearlBoostController {
             if (pearl != null) { finish(c, p, null); return; }   // allaqachon tushdi
             pearl = findOwnPearl(c.world, p);
             if (pearl == null) {
-                if (ticks > 8) finish(c, p, "§ePearl Boost: pearl ko'rinmadi");
+                if (ticks > 40) finish(c, p, "§ePearl Boost: pearl ko'rinmadi");
                 return;
             }
         }
-        if (ticks > 100) { finish(c, p, "§ePearl Boost: vaqt tugadi"); return; }
+        if (sinceThrow > 200) { finish(c, p, "§ePearl Boost: vaqt tugadi"); return; }
         if (heldTicks < 1) return;   // shu tickda tanlandi - otish keyingi tickda
+        if (p.getItemCooldownManager().isCoolingDown(p.getMainHandStack())) return;
 
         // pearl kelajakdagi yo'li (vanilla tartibi: gravitatsiya, drag, keyin harakat)
         int n = 120;
         Vec3d[] path = new Vec3d[n + 1];
         Vec3d pos = pearl.getEntityPos(), v = pearl.getVelocity();
         path[0] = pos;
-        int last = n, apex = -1;
+        pathAge = pearl.age;
+        int last = n;
         for (int k = 1; k <= n; k++) {
             v = v.subtract(0, PEARL_GRAVITY, 0).multiply(DRAG);
             Vec3d next = pos.add(v);
             BlockHitResult r = c.world.raycast(new RaycastContext(pos, next, RaycastContext.ShapeType.COLLIDER,
                     RaycastContext.FluidHandling.NONE, pearl));
             if (r.getType() == HitResult.Type.BLOCK) { last = k - 1; break; }
-            if (apex < 0 && next.y <= pos.y) apex = k - 1;
             path[k] = next;
             pos = next;
         }
         if (last < 2) { finish(c, p, null); return; }
 
-        int lat = latencyTicks(p, cfg);
-        Vec3d start = p.getEyePos();
-        Vec3d s = shooterVelocity(p);
-        boolean wantApex = cfg.timing == 0 && apex > lat + 1;
-
-        java.util.List<Candidate> cands = new java.util.ArrayList<>();
-        for (int k = 1; k <= 60; k++) {
-            int j = lat + k;
-            if (j + 2 > last) break;
-            Candidate cand = solve(c, p, path, j, start, s, k);
-            if (cand == null) continue;
-            cands.add(cand);
-            if (!wantApex) break;                           // "Tez" (yoki cho'qqi o'tib ketgan) - eng birinchisi
+        int lat = latencyTicks(cfg);
+        Vec3d start = p.getEyePos(), s = shooterVelocity(p);
+        if (fireAt < 0) {   // rejani bir marta tuzamiz: qaysi tickda otish eng foydali
+            planned = null;
+            fireAt = sinceThrow;
+            for (int x = 0; lat + x + 2 <= last; x++) {
+                Shot shot = evaluate(c, p, path, last, lat + x, start, s);
+                if (shot == null) continue;
+                if (planned == null || shot.value(cfg) > planned.value(cfg)) {
+                    planned = shot;
+                    fireAt = sinceThrow + x;
+                }
+                if (cfg.timing == 1 && shot.chance >= 0.75) break;   // "Tez": birinchi ishonchlisi
+            }
+            if (planned == null) { fireAt = -1; return; }             // hali yetolmaydi - keyingi tickda yana
         }
-        if (cands.isEmpty()) return;   // hali yetolmaydi - kutamiz
-        Candidate best;
-        if (!wantApex) {
-            best = cands.get(0);
-        } else {
-            double apexY = path[apex].y;
-            Candidate hi = null, near = null;
-            boolean lastChance = false;
-            for (Candidate cd : cands) {
-                if (hi == null || cd.point.y > hi.point.y) hi = cd;
-                if (cd.point.y < apexY - 2.0) continue;
-                if (cd.j >= apex - 1) lastChance = true;
-                if (near == null || cd.score > near.score || (cd.score == near.score && cd.point.y > near.point.y)) near = cd;
-            }
-            if (near == null) {
-                // cho'qqiga yetib bo'lmaydi: keyin faqat pastroq bo'ladi - eng balandini hozir otamiz
-                if (hi.j < apex - 1) return;
-                best = hi;
-            } else {
-                // cho'qqi atrofida: ping ±1 tick xatoga chidamlisini kutamiz (oxirgi imkoniyatda - borini)
-                if (near.score < 3 && !lastChance) return;
-                best = near;
-            }
+        Shot now = evaluate(c, p, path, last, lat, start, s);
+        if (sinceThrow < fireAt && (now == null || now.value(cfg) < planned.value(cfg))) return;
+        if (now == null) {   // yurib ketdik yoki yo'l to'sildi - qayta rejalaymiz
+            fireAt = -1;
+            return;
         }
 
-        use(c, p, best.dir);
-        say(p, String.format("§bPearl Boost: wind charge (%.0f blok balandda)", best.point.y - p.getY()));
-        checkTicks = best.k + lat + 3;
+        use(c, p, now.dir);
+        shots++;
+        fireAt = -1;
+        shotHeight = now.height;
+        say(p, String.format("§bPearl Boost: wind charge (+%.0f blok, %.0f%%)", now.height, now.chance * 100));
+        checkTicks = now.k + lat + 3;
         phase = Phase.WAIT_HIT;
     }
 
-    /** score: ping ±1 tick xato bo'lsa ham tegadigan holatlar soni (0..3). */
-    private record Candidate(int k, int j, Vec3d point, Vec3d dir, int score) {}
+    /** chance: tegish ehtimoli, height: o'rtacha necha blok balandda, k: necha tickdan keyin. */
+    private record Shot(int k, Vec3d dir, double chance, double height) {
+        /** Baland bo'lsin, lekin ishonchlilik muhimroq. */
+        double value(PearlBoostConfig cfg) {
+            return cfg.timing == 1 ? chance : chance * chance * Math.max(1, height + 3);
+        }
+    }
 
     /**
-     * k tickdan keyin wind charge markazi pearl'ning [path[j], path[j+1]] kesmasida bo'ladigan nuqtani topadi:
-     * wind charge k tickda aniq 1.5k (o'z tezligimizsiz) yo'l bosadi, shuning uchun kesmada |Q - o| = 1.5k bo'lgan Q.
+     * Hozir (serverdagi pearl path[from] da) otilsa, eng yaxshi yo'nalish. Vanilla urilishni faqat pearl shu tickdagi
+     * harakatida qutiga TASHQARIDAN KIRSA hisoblaydi: wind charge pearl'ning ustiga "sakrab" tushib qolsa tegmaydi.
+     * Shuning uchun quti pearl'ning oldiga, yo'lining yarmida kiradigan qilib mo'ljallanadi - pearl qancha tez bo'lsa,
+     * shuncha ishonchli (cho'qqida u deyarli to'xtaydi). Ehtimol vanilla sochilishi bilan sinab hisoblanadi.
      */
-    private static Candidate solve(MinecraftClient c, ClientPlayerEntity p, Vec3d[] path, int j, Vec3d start, Vec3d s,
-                                   int k) {
-        Vec3d a = path[j], b = path[j + 1];
-        Vec3d o = start.add(s.multiply(k)).add(0, WIND_HALF, 0);
-        double r = WIND_SPEED * k;
-        double bestT = -1;
-        int steps = 20;
-        double prevF = Double.NaN;
-        for (int i = 0; i <= steps; i++) {
-            double t = (double) i / steps;
-            double f = a.lerp(b, t).subtract(o).length() - r;
-            if (!Double.isNaN(prevF) && Math.signum(f) != Math.signum(prevF)) {
-                double lo = (double) (i - 1) / steps, hi = t, flo = prevF;
-                for (int it = 0; it < 25; it++) {
-                    double mid = (lo + hi) / 2;
-                    double fm = a.lerp(b, mid).subtract(o).length() - r;
-                    if (Math.signum(fm) == Math.signum(flo)) { lo = mid; flo = fm; } else hi = mid;
-                }
-                double root = (lo + hi) / 2;
-                if (bestT < 0 || Math.abs(root - 0.5) < Math.abs(bestT - 0.5)) bestT = root;
+    private Shot evaluate(MinecraftClient c, ClientPlayerEntity p, Vec3d[] path, int last, int from, Vec3d start, Vec3d s) {
+        Shot best = null;
+        double bestValue = 0;
+        for (int k = 0; k <= 45 && from + k + 1 <= last; k++) {
+            Vec3d a = path[from + k], move = path[from + k + 1].subtract(a);
+            double v = move.length();
+            if (v < 0.05) continue;
+            Vec3d u = move.multiply(1 / v);
+            double side = half(from + k) / Math.max(Math.abs(u.x), Math.max(Math.abs(u.y), Math.abs(u.z)));
+            Vec3d aim = a.add(u.multiply(side + v / 2));
+            Vec3d d = aim.subtract(start).subtract(s.multiply(k)).subtract(0, WIND_CENTER, 0);
+            if (Math.abs(d.length() - WIND_SPEED * k) > 1.0 || d.lengthSquared() < 1e-6) continue;
+            Vec3d dir = d.normalize();
+            double hits = 0, height = 0, total = 0;
+            for (double[] n : NOISE) {
+                Vec3d vel = dir.add(n[0], n[1], n[2]).multiply(WIND_SPEED).add(s);
+                total += n[4];
+                double y = hitHeight(path, last, from + (int) n[3], k, start, vel);
+                if (Double.isNaN(y)) continue;
+                hits += n[4];
+                height += (y - p.getY()) * n[4];
             }
-            prevF = f;
+            if (hits == 0) continue;
+            Shot shot = new Shot(k, dir, hits / total, height / hits);
+            double value = shot.value(PearlBoostConfig.get());
+            if (value <= bestValue) continue;
+            BlockHitResult r = c.world.raycast(new RaycastContext(start, aim, RaycastContext.ShapeType.COLLIDER,
+                    RaycastContext.FluidHandling.NONE, p));
+            if (r.getType() == HitResult.Type.BLOCK) continue;
+            best = shot;
+            bestValue = value;
         }
-        if (bestT < 0) return null;
-        Vec3d q = a.lerp(b, bestT);
-        Vec3d windPos = q.subtract(0, WIND_HALF, 0);
-        Vec3d travel = windPos.subtract(start).subtract(s.multiply(k));
-        if (travel.lengthSquared() < 1e-6) return null;
-        // yo'lda blok bo'lmasin
-        BlockHitResult hit = c.world.raycast(new RaycastContext(start, windPos, RaycastContext.ShapeType.COLLIDER,
-                RaycastContext.FluidHandling.NONE, p));
-        if (hit.getType() == HitResult.Type.BLOCK) return null;
-        // chidamlilik: pearl 1 tick oldin/keyin bo'lsa ham wind charge qutisidan o'tadimi (sochilish uchun zaxira bilan)
-        Box box = new Box(q, q).expand(WIND_HALF + 0.3 - 0.12);
-        int score = 0;
-        for (int e = -1; e <= 1; e++) {
-            if (j + e < 0 || path[j + e + 1] == null) continue;
-            if (box.raycast(path[j + e], path[j + e + 1]).isPresent() || box.contains(path[j + e])) score++;
+        return best;
+    }
+
+    /** Server hisobining o'zi: k-tick atrofida pearl wind charge qutisiga kiradimi - balandligi yoki NaN. */
+    private double hitHeight(Vec3d[] path, int last, int from, int k, Vec3d start, Vec3d vel) {
+        for (int t = Math.max(0, k - 3); t <= k + 4; t++) {
+            int j = from + t;
+            if (j < 0 || j + 1 > last) continue;
+            Vec3d q = start.add(vel.multiply(t)).add(0, WIND_CENTER, 0);
+            if (Math.abs(path[j].y - q.y) > 3) continue;
+            double h = half(j);
+            if (new Box(q, q).expand(h).raycast(path[j], path[j + 1]).isPresent()) return path[j].y;
         }
-        return new Candidate(k, j, q, travel.normalize(), score);
+        return Double.NaN;
+    }
+
+    /** Tolerans bilan qutining yarmi; tolerans pearl yoshiga qarab 0 dan 0.3 gacha o'sadi. */
+    private double half(int index) {
+        return WIND_HALF + Math.max(0, Math.min(0.3, (pathAge + index - 2) / 20.0));
+    }
+
+    /** {x, y, z sochilishi, pearl'ning tick xatosi, og'irligi} - vanilla'ning uchburchak taqsimoti. */
+    private static final double[][] NOISE = noise();
+
+    private static double[][] noise() {
+        java.util.Random r = new java.util.Random(7);
+        double[][] n = new double[48][];
+        for (int i = 0; i < n.length; i++) {
+            int shift = i % 4 == 0 ? (i % 8 == 0 ? 1 : -1) : 0;   // internet notekisligi: ba'zan 1 tick
+            n[i] = new double[] { tri(r), tri(r), tri(r), shift, shift == 0 ? 1 : 0.5 };
+        }
+        return n;
+    }
+
+    private static double tri(java.util.Random r) {
+        return 0.0172275 * (r.nextDouble() - r.nextDouble());
     }
 
     /** Wind charge otilgandan keyin: pearl hali ham uchib yursa - tegmadi. */
     private void tickCheckHit(MinecraftClient c, ClientPlayerEntity p) {
-        if (pearl == null || pearl.isRemoved()) { finish(c, p, null); return; }
+        if (pearl == null || pearl.isRemoved()) {
+            finish(c, p, checkTicks > -2 ? String.format("§aPearl Boost: tegdi, +%.0f blok", shotHeight) : null);
+            return;
+        }
         if (checkTicks-- > 0) return;
-        finish(c, p, "§cPearl Boost: wind charge tegmadi (ping tuzatishni o'zgartirib ko'ring)");
+        if (shots <= PearlBoostConfig.get().retries) {   // pearl hali havoda - yana bitta
+            phase = Phase.WAIT_PEARL;
+            return;
+        }
+        finish(c, p, "§cPearl Boost: wind charge tegmadi");
     }
 
     // ------------------------------------------------------------ yordamchilar
@@ -297,14 +344,12 @@ public class PearlBoostController {
         return new Vec3d(m.x, p.isOnGround() ? 0 : m.y, m.z);
     }
 
-    /** Client pearl'i server'nikidan orqada + bizning paket yetib borguncha: tick hisobida. */
-    private static int latencyTicks(ClientPlayerEntity p, PearlBoostConfig cfg) {
-        int ping = 0;
-        if (cfg.autoPing) {
-            PlayerListEntry e = p.networkHandler.getPlayerListEntry(p.getUuid());
-            if (e != null) ping = e.getLatency();
-        }
-        return Math.max(0, Math.round(ping / 50.0f) + 1 + cfg.latencyOffset);
+    /**
+     * Wind charge paketi serverga yetganda pearl client'da ko'rinayotganidan necha tick oldinda bo'ladi.
+     * Server pearl'i yoshi = sinceThrow, client'niki = age.
+     */
+    private int latencyTicks(PearlBoostConfig cfg) {
+        return Math.max(0, sinceThrow - pearl.age + cfg.latencyOffset);
     }
 
     private EnderPearlEntity findOwnPearl(ClientWorld w, ClientPlayerEntity p) {
