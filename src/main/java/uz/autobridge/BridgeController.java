@@ -32,7 +32,7 @@ import java.util.Random;
  * blok qo'yib, xavfsiz tushgandan keyin to'xtaydi. Havoda to'xtay olmasa (blok yo'q) - Auto Clutch moduli (agar
  * yoqilgan bo'lsa) mustaqil ravishda o'zi ishga tushadi, chunki u ham sizning tushish tezligingizni kuzatib turadi.
  * Harakatni haqiqiy klaviatura tugmalarini (forward/back/sneak/jump) bosib turish orqali boshqaramiz - xuddi odam
- * o'zi bosgandek (uz.autotravel'dagi kabi usul).
+ * o'zi bosgandek.
  */
 public class BridgeController {
     private enum State { IDLE, RUNNING, SAFE_STOP }

@@ -14,7 +14,6 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import uz.autotnt.AutoTntConfig;
-import uz.autotravel.TravelController;
 import uz.spearlunger.ElytraHelper;
 import uz.spearlunger.InvHelper;
 import uz.spearlunger.PearlHelper;
@@ -209,12 +208,12 @@ public class PlayerChaseController {
         } else if (hd > diveDist) {
             Vec3d dir = new Vec3d(tc.x - pos.x, 0, tc.z - pos.z).normalize();
             double desired = Math.max(t.getY() + cfg.attackHeight,
-                    TravelController.terrainAhead(c.world, pos, dir, Math.min(64, hd)) + 6);
+                    ElytraHelper.terrainAhead(c.world, pos, dir, Math.min(64, hd)) + 6);
             double dy = desired - pos.y;
             yaw = Rotations.yawTo(pos, tc);
             pitch = (float) MathHelper.clamp(-dy * 1.5, -40, 20);
             boost = hs < 1.1 || (dy > 6 && v.y < 0.3);
-            if (TravelController.wallAhead(c.world, p, dir, Math.max(10, hs * 20))) {
+            if (ElytraHelper.wallAhead(c.world, p, dir, Math.max(10, hs * 20))) {
                 pitch = -55.0f;
                 boost = true;
             }

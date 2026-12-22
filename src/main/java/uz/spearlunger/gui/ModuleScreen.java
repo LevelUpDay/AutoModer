@@ -56,6 +56,7 @@ public class ModuleScreen extends Screen {
     private static int rowHeight(Setting s) {
         if (s instanceof Setting.Int) return SLIDER_H;
         if (s instanceof Setting.Group) return GROUP_H;
+        if (s instanceof Setting.Preview p) return p.height;
         return ROW_H;
     }
 
@@ -125,6 +126,8 @@ public class ModuleScreen extends Screen {
             ctx.drawTextWithShadow(textRenderer, s.name.toUpperCase(), x + 6, y + 5, Theme.accent());
             int lx = x + 10 + textRenderer.getWidth(s.name.toUpperCase());
             ctx.fill(lx, y + 9, x + W - 6, y + 10, Theme.accent(0x60));
+        } else if (s instanceof Setting.Preview p) {
+            p.painter.paint(ctx, x + W / 2, y, h);
         } else if (s instanceof Setting.Bool b) {
             ctx.drawTextWithShadow(textRenderer, s.name, x + 8, ty, Theme.TEXT);
             drawSwitch(ctx, right - 18, y + 4, b.get.getAsBoolean(), false);

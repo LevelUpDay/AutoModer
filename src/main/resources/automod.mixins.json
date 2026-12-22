@@ -19,7 +19,11 @@
     "ParticleManagerMixin",
     "PacketGateMixin",
     "SelectedSlotSyncMixin",
-    "VaultSharedDataAccessor"
+    "VaultSharedDataAccessor",
+    "WorldRendererMixin",
+    "LivingEntityRendererMixin",
+    "KeyboardInputMixin",
+    "MouseMixin"
   ],
   "injectors": {
     "defaultRequire": 1

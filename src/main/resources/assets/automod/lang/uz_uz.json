@@ -47,10 +47,6 @@
   "key.pearlboost.boost": "Pearl Boost (pearl + wind charge)",
   "key.category.automace.main": "Auto Mace",
   "key.automace.toggle": "Auto Mace yoqish/o'chirish",
-  "key.category.autotravel.main": "Auto Travel",
-  "key.autotravel.toggle": "Auto Travel yoqish/o'chirish",
-  "key.category.automine.main": "Auto Mine",
-  "key.automine.toggle": "Auto Mine yoqish/o'chirish",
   "key.category.crystalhud.main": "Crystal HUD",
   "key.crystalhud.toggle": "Crystal HUD yoqish/o'chirish"
 }

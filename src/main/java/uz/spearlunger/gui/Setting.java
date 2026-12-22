@@ -94,6 +94,26 @@ public abstract class Setting {
         }
     }
 
+    /** Jonli namuna: (ctx, markaz x, tepa y) - modul o'zi chizadi. */
+    public static final class Preview extends Setting {
+        final int height;
+        final Painter painter;
+
+        Preview(String name, String desc, int height, Painter painter) {
+            super(name, desc);
+            this.height = height;
+            this.painter = painter;
+        }
+    }
+
+    public interface Painter {
+        void paint(net.minecraft.client.gui.DrawContext ctx, int centerX, int top, int height);
+    }
+
+    public static Preview preview(String name, String desc, int height, Painter painter) {
+        return new Preview(name, desc, height, painter);
+    }
+
     public static Items items(String name, String desc, java.util.List<String> ids) {
         return new Items(name, desc, ids);
     }

@@ -24,7 +24,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 import uz.autotnt.AutoTntConfig;
-import uz.autotravel.TravelController;
 import uz.pearlboost.PearlBoostClient;
 import uz.spearlunger.ElytraHelper;
 import uz.spearlunger.InvHelper;
@@ -300,12 +299,12 @@ public class PvpController {
         } else if (hd > diveDist) {
             Vec3d dir = new Vec3d(lead.x - pos.x, 0, lead.z - pos.z).normalize();
             double desired = Math.max(t.getY() + cfg.attackHeight,
-                    TravelController.terrainAhead(c.world, pos, dir, Math.min(64, hd)) + 6);
+                    ElytraHelper.terrainAhead(c.world, pos, dir, Math.min(64, hd)) + 6);
             double dy = desired - pos.y;
             yaw = Rotations.yawTo(pos, lead);
             pitch = (float) MathHelper.clamp(-dy * 1.5, -40, 20);
             boost = hs < 1.1 || (dy > 6 && v.y < 0.3);
-            if (TravelController.wallAhead(c.world, p, dir, Math.max(10, hs * 20))) {
+            if (ElytraHelper.wallAhead(c.world, p, dir, Math.max(10, hs * 20))) {
                 pitch = -55.0f;
                 boost = true;
             }
@@ -456,7 +455,7 @@ public class PvpController {
             Vec3d away = new Vec3d(p.getX() - t.getX(), 0, p.getZ() - t.getZ());
             if (away.lengthSquared() < 1e-3) away = new Vec3d(1, 0, 0);
             Vec3d spot = p.getEntityPos().add(away.normalize().multiply(cfg.retreatDist));
-            int gy = TravelController.groundY(c.world, spot.x, spot.z);
+            int gy = ElytraHelper.groundY(c.world, spot.x, spot.z);
             if (PearlHelper.throwAt(c, p, new Vec3d(spot.x, gy, spot.z))) {
                 say(p, "§eAuto PvP: qochib ovqat yeyapmiz");
             }

@@ -14,10 +14,6 @@ import uz.autocobweb.CobwebConfig;
 import uz.autoelytra.AutoElytraClient;
 import uz.automace.AutoMaceClient;
 import uz.automace.MaceConfig;
-import uz.automine.AutoMineClient;
-import uz.automine.AutoMineConfig;
-import uz.autotravel.AutoTravelClient;
-import uz.autotravel.TravelConfig;
 import uz.autopotion.AutoPotionClient;
 import uz.autopvp.AutoPvpClient;
 import uz.autopvp.PvpConfig;
@@ -160,8 +156,6 @@ public final class Modules {
         PvpConfig.save();
         PearlBoostConfig.save();
         MaceConfig.save();
-        AutoMineConfig.save();
-        TravelConfig.save();
         CrystalHudConfig.save();
         NoRenderConfig.save();
         PearlTrackerConfig.save();
@@ -384,48 +378,6 @@ public final class Modules {
                     bool("HUD", "Tushish balandligi va oxirgi zarba", () -> c.hud, v -> c.hud = v));
         }));
 
-        l.add(new Module("Auto Mine", "Belgilangan hudud ichida tanlangan rudalarni qazib, hech qachon tashqariga "
-                + "chiqmaydi - inventar to'lsa sotish buyrug'ini yuboradi, keraksiz bloklarni tashlaydi",
-                Module.Category.WORLD, () -> AutoMineConfig.get().enabled, v -> AutoMineConfig.get().enabled = v, () -> {
-            AutoMineConfig c = AutoMineConfig.get();
-            return List.of(
-                    key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (yoki /mine start)",
-                            AutoMineClient.keyToggle),
-                    group("Hudud"),
-                    num("Radius", "Markazdan necha blok (kub)", 2, 64, () -> c.radius, v -> c.radius = v,
-                            v -> v + " blok"),
-                    action("Markazni shu yerga qo'y", "Hozirgi joyingizni markaz qilib, yuqoridagi radius bilan "
-                            + "hududni belgilaydi (/mine area bilan ham bo'ladi)",
-                            () -> AutoMineClient.CONTROLLER.setArea(c.radius)),
-                    group("Rudalar"),
-                    items("Rudalar", "Qazib olinadigan bloklar (/mine start bilan ham o'rnatiladi)", c.ores),
-                    choice("Ruda tugasa", "Hudud ichida joriy ruda qolmasa", new String[] {"Kutish", "Keyingisiga o'tish"},
-                            () -> Math.floorMod(c.onDepleted, 2), v -> c.onDepleted = v),
-                    group("Asbob va sotish"),
-                    choice("Ketmon sinishi", "Tanlangan asbob sinishiga oz qolsa",
-                            new String[] {"To'xtash", "Avtomatik almashtirish"},
-                            () -> Math.floorMod(c.toolBreakMode, 2), v -> c.toolBreakMode = v),
-                    num("Sotish chegarasi", "Inventar (36 slot) shuncha slot to'lganda sotadi", 1, 36,
-                            () -> c.sellFullSlots, v -> c.sellFullSlots = v, v -> v + " slot"),
-                    action("Sotish buyrug'i: /" + c.sellCommand + " (bosing - o'zgartirish)",
-                            "Chat oynasini oldindan to'ldirib ochadi - matnni tahrirlab Enter bosing",
-                            () -> net.minecraft.client.MinecraftClient.getInstance().setScreen(
-                                    new net.minecraft.client.gui.screen.ChatScreen("/mine sell " + c.sellCommand, false))),
-                    group("Keraksiz bloklar"),
-                    bool("Yerga tashlash", "Qazib olingan keraksiz bloklarni (ruda bo'lmasa) avtomatik tashlaydi",
-                            () -> c.dropJunk, v -> c.dropJunk = v),
-                    items("Keraksiz bloklar", "Shu bloklar (ruda ro'yxatidagilar hech qachon tashlanmaydi)", c.junk),
-                    group("Omon qolish"),
-                    bool("XP bilan davolanish", "Jon kam qolsa - hammasidan ustun - Experience Bottle ishlatadi "
-                            + "(serverning o'z mexanikasi davolasa)", () -> c.autoHeal, v -> c.autoHeal = v),
-                    num("Davolanish joni", "Jon shundan kam/teng bo'lsa XP shisha ishlatadi", 1, 19,
-                            () -> c.healHealth, v -> c.healHealth = v, v -> (v / 2.0) + " yurak"),
-                    group("Boshqa"),
-                    bool("Xabarlar", "Sotish/to'xtash haqida action bar xabarlari", () -> c.messages,
-                            v -> c.messages = v),
-                    bool("HUD", "Ekranda joriy holat", () -> c.hud, v -> c.hud = v));
-        }));
-
         l.add(new Module("Pearl Boost", "H: pearl + uning yo'liga wind charge - havoga teleport (keyin mace)",
                 Module.Category.COMBAT, () -> PearlBoostConfig.get().enabled, v -> PearlBoostConfig.get().enabled = v, () -> {
             PearlBoostConfig c = PearlBoostConfig.get();
@@ -551,60 +503,57 @@ public final class Modules {
                     bool("HUD", "Ekranda healing damlamalar soni", () -> c.hud, v -> c.hud = v));
         }));
 
-        l.add(new Module("Aim Assist", "Pritselni o'yinchi ortidan olib boradi (odamga o'xshab chalg'iydi) va cooldown tugashi bilan o'zi uradi",
+        l.add(new Module("Aim Assist", "Siz faqat yurasiz: pritselni eng yaqin nishon ortidan olib boradi, cooldownni kutib sakrab crit uradi",
                 Module.Category.COMBAT, () -> AimAssistConfig.get().enabled, v -> AimAssistConfig.get().enabled = v, () -> {
             AimAssistConfig c = AimAssistConfig.get();
             return List.of(
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", AimAssistClient.keyToggle),
-                    group("Nishon"),
+                    group("1. Pritsel"),
                     num("Masofa", "Shu masofadagi nishonlar", 3, 20, () -> c.range, v -> c.range = v, v -> v + " blok"),
-                    num("FOV", "Pritseldan shuncha gradus ichidagilar", 10, 360, () -> c.fov, v -> c.fov = v, v -> v + "°"),
+                    num("FOV", "Pritseldan shuncha gradus ichidagi eng yaqini", 10, 360, () -> c.fov, v -> c.fov = v,
+                            v -> v + "°"),
                     choice("Qayerga", "Nishonning qaysi joyiga", new String[] {"Gavda", "Bosh", "Eng yaqin nuqta"},
                             () -> Math.floorMod(c.aimPoint, 3), v -> c.aimPoint = v),
+                    num("Kuch", "Qanchalik mahkam ergashadi (ko'p - tez, lekin shubhaliroq)", 10, 90, () -> c.strength,
+                            v -> c.strength = v, v -> v + "%"),
+                    num("Max tezlik", "Bir tickda eng ko'pi", 5, 60, () -> c.maxSpeed, v -> c.maxSpeed = v, v -> v + "°"),
+                    bool("Vertikal ham", "Yuqori-pastga ham tortadi", () -> c.vertical, v -> c.vertical = v),
+                    bool("Nishonda qolish", "Boshqasiga sakramaydi (sichqonchani o'zingiz burib almashtirasiz)",
+                            () -> c.stickyTarget, v -> c.stickyTarget = v),
+                    bool("Faqat bosib turganda", "Faqat chap tugma bosilganda tortadi", () -> c.onlyWhileClicking,
+                            v -> c.onlyWhileClicking = v),
+                    group("2. Urish"),
+                    bool("O'zi ursin", "Cooldown to'lib, pritsel nishonda bo'lsa uradi", () -> c.autoAttack,
+                            v -> c.autoAttack = v),
+                    bool("Sakrab crit", "O'zi sakraydi, sprintni to'xtatadi va faqat tushayotganda uradi",
+                            () -> c.jumpCrit, v -> c.jumpCrit = v),
+                    num("Tasodifiy kechikish", "Cooldown to'lgach 0..N tick kutadi", 0, 6, () -> c.attackRandomDelay,
+                            v -> c.attackRandomDelay = v, v -> v + " tick"),
+                    bool("Qalqonga bolta", "Dushman qalqon ko'tarsa hotbar'dagi bolta bilan uradi va qaytadi",
+                            () -> c.axeShield, v -> c.axeShield = v),
+                    bool("Qurolni o'zi olsin", "Dushman yaqin, qo'lda qurol yo'q bo'lsa hotbar'dan qilich/bolta tanlaydi",
+                            () -> c.autoWeapon, v -> c.autoWeapon = v),
+                    bool("Faqat qurol bilan", "Qo'lda qilich/bolta/mace/nayza bo'lsagina ishlaydi", () -> c.weaponOnly,
+                            v -> c.weaponOnly = v),
+                    group("Kimga"),
                     bool("O'yinchilar", "O'yinchilarni nishonga olish", () -> c.players, v -> c.players = v),
                     bool("Moblar", "Dushman moblarni ham", () -> c.mobs, v -> c.mobs = v),
                     bool("Faqat ko'rinadigan", "Devor orqasidagilarni olmaydi", () -> c.visibleOnly, v -> c.visibleOnly = v),
-                    bool("Nishonda qolish", "Tanlangan nishondan boshqasiga sakramaydi", () -> c.stickyTarget,
-                            v -> c.stickyTarget = v),
                     bool("Do'stlarga emas", "/tntfriend ro'yxatidagilar", () -> c.ignoreFriends, v -> c.ignoreFriends = v),
-                    bool("Faqat bosib turganda", "Faqat chap tugma bosilganda tortadi", () -> c.onlyWhileClicking,
-                            v -> c.onlyWhileClicking = v),
-                    bool("Faqat qurol bilan", "Qo'lda qilich/bolta/mace/nayza bo'lsa ishlaydi", () -> c.weaponOnly,
-                            v -> c.weaponOnly = v),
-                    group("Burilish"),
-                    num("Kuch", "Har tickda qolgan burchakning necha % iga tortadi", 5, 100, () -> c.strength,
-                            v -> c.strength = v, v -> v + "%"),
-                    num("Max tezlik", "Bir tickda eng ko'pi", 1, 90, () -> c.maxSpeed, v -> c.maxSpeed = v, v -> v + "°"),
-                    bool("Vertikal ham", "Yuqori-pastga ham tortadi", () -> c.vertical, v -> c.vertical = v),
-                    group("Anti-cheat"),
-                    num("Chalg'ish ehtimoli", "Har soniyada nishondan chetga qochib qaytish ehtimoli", 0, 100,
+                    group("Shubhasiz ko'rinish"),
+                    num("Chalg'ish ehtimoli", "Zarbalar orasida pritsel biroz chetga ketib qaytadi (har soniyada)", 0, 100,
                             () -> c.distractChance, v -> c.distractChance = v, v -> v == 0 ? "o'chiq" : v + "%"),
-                    num("Chalg'ish burchagi", "Chalg'iganda necha gradus chetga ketadi", 1, 45, () -> c.distractAngle,
+                    num("Chalg'ish burchagi", "Eng ko'pi necha gradus chetga ketadi", 1, 30, () -> c.distractAngle,
                             v -> c.distractAngle = v, v -> v + "°"),
-                    num("Chalg'ish davomi", "Eng ko'pi necha tick", 3, 40, () -> c.distractTicks,
+                    num("Chalg'ish davomi", "Eng ko'pi necha tick", 3, 30, () -> c.distractTicks,
                             v -> c.distractTicks = v, v -> v + " tick"),
-                    num("Titrash", "Mayda qo'l titrashi", 0, 30, () -> c.shake, v -> c.shake = v,
+                    num("Qo'l titrashi", "Silliq mayda og'ish", 0, 30, () -> c.shake, v -> c.shake = v,
                             v -> v == 0 ? "o'chiq" : String.format("%.1f°", v / 10f)),
-                    num("Tezlik tasodifi", "Burilish tezligi har tick ±%", 0, 80, () -> c.speedRandom,
+                    num("Tezlik tasodifi", "Burilish tezligi ±%", 0, 60, () -> c.speedRandom,
                             v -> c.speedRandom = v, v -> v + "%"),
-                    bool("Suzuvchi nuqta", "Nishon nuqtasi hitbox ichida asta suzib yuradi", () -> c.wanderPoint,
-                            v -> c.wanderPoint = v),
                     num("Reaksiya", "Yangi nishonga o'tishda kechikish (eng ko'pi)", 0, 20, () -> c.reactionTicks,
                             v -> c.reactionTicks = v, v -> v + " tick"),
-                    bool("GCD fix", "Burilishni sichqoncha qadamiga moslaydi", () -> c.gcdFix, v -> c.gcdFix = v),
-                    group("O'zi urish"),
-                    bool("O'zi ursin", "Cooldown tugashi bilan pritsel nishonda bo'lsa uradi", () -> c.autoAttack,
-                            v -> c.autoAttack = v),
-                    num("Cooldown", "Necha % to'lganda uradi", 50, 100, () -> c.attackCharge,
-                            v -> c.attackCharge = v, v -> v + "%"),
-                    num("Tasodifiy kechikish", "Cooldown to'lgach 0..N tick kutadi", 0, 10, () -> c.attackRandomDelay,
-                            v -> c.attackRandomDelay = v, v -> v + " tick"),
-                    bool("Chalg'iganda urmasin", "Chalg'ish paytida zarba bermaydi", () -> c.noHitWhileDistracted,
-                            v -> c.noHitWhileDistracted = v),
-                    bool("Jump (sakrab urish)", "Cooldown tugay deganda sakraydi va tushayotganda uradi (crit)",
-                            () -> c.jumpCrit, v -> c.jumpCrit = v),
-                    num("Crit kutish", "Tushishni shuncha tick kutadi, keyin baribir uradi", 4, 30, () -> c.critWaitTicks,
-                            v -> c.critWaitTicks = v, v -> v + " tick"),
+                    group("Boshqa"),
                     bool("HUD", "Ekranda nishon va holat", () -> c.hud, v -> c.hud = v));
         }));
 
@@ -870,33 +819,51 @@ public final class Modules {
                     bool("HUD", "Ekranda holat", () -> c.hud, v -> c.hud = v));
         }));
 
-        l.add(new Module("Nametags+", "O'yinchi ustida ism, zirh, protection, qo'lidagilar va totem soni",
+        l.add(new Module("Nametags+", "O'yinchi ustida yurakchalar, zirh, qo'lidagilar va nik; yerdagi narsalarning nomi",
                 Module.Category.RENDER, () -> NametagsConfig.get().enabled, v -> NametagsConfig.get().enabled = v, () -> {
             NametagsConfig c = NametagsConfig.get();
             return List.of(
+                    Setting.preview("Namuna", "Teg o'yinda shunday ko'rinadi", 62, NametagsClient::preview),
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", NametagsClient.keyToggle),
-                    group("Matn"),
-                    bool("Ism", "O'yinchi nicki (do'stlar yashil)", () -> c.name, v -> c.name = v),
-                    bool("Jon", "Health indicator modingiz bo'lsa o'chiq qoldiring", () -> c.health,
-                            v -> c.health = v),
+                    group("Kimlar"),
+                    bool("O'yinchilar", "O'yinchilar ustida", () -> c.players, v -> c.players = v),
+                    bool("Moblar", "Moblar ustida ham", () -> c.mobs, v -> c.mobs = v),
+                    bool("NPC va botlar", "Tab ro'yxatida yo'q o'yinchilar", () -> c.bots, v -> c.bots = v),
+                    bool("Ko'rinmaslar", "Invisibility ichganlar", () -> c.invisible, v -> c.invisible = v),
+                    num("Uzoqlik", "Shundan uzoqdagilar ko'rsatilmaydi", 8, 256, () -> c.range, v -> c.range = v,
+                            v -> v + " blok"),
+                    num("Eng ko'pi", "Bir vaqtda ko'pi bilan nechta teg (eng yaqinlari)", 5, 80, () -> c.maxTags,
+                            v -> c.maxTags = v, v -> v + " ta"),
+                    group("Teg ichida"),
+                    bool("Yurakchalar", "Eng tepada 10 ta kichik yurakcha - joni", () -> c.health, v -> c.health = v),
+                    bool("Kiyimi", "Kiygan zirhi", () -> c.armor, v -> c.armor = v),
+                    bool("Ikki qo'lidagi", "Zirhning ikki yonida: asosiy va chap qo'l", () -> c.hands, v -> c.hands = v),
+                    bool("Nik", "O'yinchi niki (do'stlar yashil)", () -> c.name, v -> c.name = v),
+                    bool("Ping", "Nik yonida, rangi pingga qarab", () -> c.ping, v -> c.ping = v),
                     bool("Masofa", "Necha blok uzoqda", () -> c.distance, v -> c.distance = v),
-                    bool("Totem pop", "Nechta totem ishlatgani (o'lsa nolga tushadi)", () -> c.totemPops,
+                    bool("Totemlari", "Nechta totem ishlatgani (o'lsa nolga tushadi)", () -> c.totemPops,
                             v -> c.totemPops = v),
-                    bool("Pop xabari", "Chatga \"X totem ishlatdi\"", () -> c.popChat, v -> c.popChat = v),
-                    group("Itemlar"),
-                    bool("Zirh", "Kiygan zirhi", () -> c.armor, v -> c.armor = v),
-                    bool("Qo'lidagilar", "Asosiy va chap qo'lidagi narsalar", () -> c.hands, v -> c.hands = v),
-                    bool("Protection", "Zirhdagi himoya darajasi (P4, B4...) va qurol (S5, D5...)", () -> c.protection,
+                    bool("Himoya darajasi", "Item burchagida: P4, B4, S5, D5...", () -> c.protection,
                             v -> c.protection = v),
-                    bool("Durability", "Durability chizig'i va %", () -> c.durability, v -> c.durability = v),
-                    group("Ko'rinish"),
-                    num("Balandlik", "Bosh ustidan (health indicator'ga xalaqit bermasligi uchun)", 0, 30,
-                            () -> c.heightTenths, v -> c.heightTenths = v, v -> (v / 10.0) + " blok"),
-                    num("Hajmi", "Nametag kattaligi", 50, 200, () -> c.scale, v -> c.scale = v, v -> v + "%"),
-                    num("Masofa limiti", "Shundan uzoqdagilar ko'rsatilmaydi", 8, 256, () -> c.range,
-                            v -> c.range = v, v -> v + " blok"),
-                    bool("Ko'rinmaslar ham", "Invisibility ichgan o'yinchilar", () -> c.invisible,
-                            v -> c.invisible = v));
+                    choice("Chidamliligi", "Zirh va qurol qancha qolgani", new String[] {"Yo'q", "Chiziq", "Foiz"},
+                            () -> Math.floorMod(c.durabilityMode, 3), v -> c.durabilityMode = v),
+                    group("Yerdagi narsalar"),
+                    bool("Nomini ko'rsatish", "Yerda yotgan blok va itemlar", () -> c.ground, v -> c.ground = v),
+                    items("Qaysilari", "Bosib tanlang. Hech narsa tanlanmasa - hammasi", c.groundItems),
+                    bool("Rasmi ham", "Nomi yonida item rasmi", () -> c.groundIcon, v -> c.groundIcon = v),
+                    num("Uzoqlik (yerda)", "Shundan uzoqdagi itemlar ko'rsatilmaydi", 8, 128, () -> c.groundRange,
+                            v -> c.groundRange = v, v -> v + " blok"),
+                    group("Ko'rinishi"),
+                    choice("Fon", "Teg orqasidagi fon", new String[] {"To'q", "Yengil", "Fonsiz"},
+                            () -> Math.floorMod(c.style, 3), v -> c.style = v),
+                    num("Kattaligi", "Teg kattaligi", 50, 200, () -> c.scale, v -> c.scale = v, v -> v + "%"),
+                    num("Balandligi", "Bosh ustidan qancha baland", 0, 30, () -> c.heightTenths,
+                            v -> c.heightTenths = v, v -> (v / 10.0) + " blok"),
+                    bool("Ustma-ust tushmasin", "Yaqinroq teg to'sib qolsa, orqadagisining faqat niki qoladi",
+                            () -> c.declutter, v -> c.declutter = v),
+                    bool("Oddiy nikni yashirish", "O'yinning o'z yozuvi ikki marta ko'rinmasligi uchun",
+                            () -> c.hideVanilla, v -> c.hideVanilla = v),
+                    bool("Pop xabari", "Chatga \"X totem ishlatdi\"", () -> c.popChat, v -> c.popChat = v));
         }));
 
         l.add(new Module("NoRender", "Olovni kichik, suv/lava ichini tiniq, totem/portlash/silkinish va boshqalarni o'chiradi",
@@ -928,50 +895,6 @@ public final class Modules {
                     bool("Portlash zarrachalari", "Crystal/anchor/TNT portlash zarrachalari (FPS va ko'rish)",
                             () -> c.explosions, v -> c.explosions = v),
                     bool("Ob-havo", "Yomg'ir va qor", () -> c.weather, v -> c.weather = v));
-        }));
-
-        l.add(new Module("Auto Travel", "/goto x z (yoki x y z): o'zi boradi - elytra, piyoda (blok sindirib/qo'yib), suvda kema",
-                Module.Category.MOVEMENT, () -> TravelConfig.get().enabled, v -> TravelConfig.get().enabled = v, () -> {
-            TravelConfig c = TravelConfig.get();
-            return List.of(
-                    key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (o'chsa yo'l to'xtaydi)",
-                            AutoTravelClient.keyToggle),
-                    action("To'xtatish", "Hozirgi yo'lni to'xtatadi (/goto stop)",
-                            () -> AutoTravelClient.CONTROLLER.stop(net.minecraft.client.MinecraftClient.getInstance(),
-                                    "§eAuto Travel: to'xtatildi")),
-                    group("Elytra"),
-                    bool("Elytra bilan", "Elytra (kiyilgan yoki inventarda) va firework bo'lsa uchib boradi", () -> c.elytra,
-                            v -> c.elytra = v),
-                    num("Elytra masofasi", "Shundan uzoq bo'lsa uchadi", 30, 1000, () -> c.elytraMinDist,
-                            v -> c.elytraMinDist = v, v -> v + " blok"),
-                    num("Balandlik", "Yer va oldindagi tog'/devordan shuncha baland uchadi", 8, 80, () -> c.cruiseHeight,
-                            v -> c.cruiseHeight = v, v -> v + " blok"),
-                    num("Min durability", "Elytra shundan kam qolsa qo'nadi, yechadi va piyoda boradi", 2, 200,
-                            () -> c.minDurability, v -> c.minDurability = v, v -> v + ""),
-                    num("Firework tezligi", "Tezlik shundan past bo'lsa firework", 5, 25, () -> c.fireworkSpeedTenths,
-                            v -> c.fireworkSpeedTenths = v, v -> (v / 10.0) + " blok/tick"),
-                    num("Firework oralig'i", "Firework'lar orasida eng kami", 5, 80, () -> c.fireworkDelay,
-                            v -> c.fireworkDelay = v, v -> v + " tick"),
-                    bool("Nagrudnikni kiyish", "Qo'ngach elytra o'rniga nagrudnik", () -> c.restoreChest,
-                            v -> c.restoreChest = v),
-                    group("Kema"),
-                    bool("Kema bilan", "Katta suvda kemani qo'yib o'tiradi", () -> c.boat, v -> c.boat = v),
-                    num("Suv kattaligi", "Oldinda shuncha blok suv bo'lsa kema", 4, 64, () -> c.boatMinWater,
-                            v -> c.boatMinWater = v, v -> v + " blok"),
-                    bool("Kemani olish", "Qirg'oqda kemani sindirib oladi", () -> c.pickupBoat, v -> c.pickupBoat = v),
-                    group("Piyoda"),
-                    bool("Blok sindirish", "Yo'lni to'sgan bloklarni eng yaxshi asbob bilan sindiradi", () -> c.breakBlocks,
-                            v -> c.breakBlocks = v),
-                    bool("Blok qo'yish", "Bo'shliqqa ko'prik, tepaga ustun (arzon bloklar)", () -> c.placeBlocks,
-                            v -> c.placeBlocks = v),
-                    num("Max tushish", "Shundan baland joydan sakramaydi", 1, 20, () -> c.maxFall, v -> c.maxFall = v,
-                            v -> v + " blok"),
-                    bool("Yugurish", "Sprint", () -> c.sprint, v -> c.sprint = v),
-                    num("Qidiruv", "Bitta yo'l qidirishdagi nuqtalar (ko'p - aqlliroq, lekin og'irroq)", 2000, 40000,
-                            () -> c.searchNodes, v -> c.searchNodes = v, v -> v + ""),
-                    group("Boshqa"),
-                    bool("Xabarlar", "Chatga holat xabarlari", () -> c.messages, v -> c.messages = v),
-                    bool("HUD", "Ekranda holat va masofa", () -> c.hud, v -> c.hud = v));
         }));
 
         l.add(new Module("Crystal HUD", "Dushmanga eng ko'p zarar beradigan crystal joylarini ko'rsatadi (o'zingiz qo'yasiz)",
