@@ -29,13 +29,18 @@ public final class Rotations {
     }
 
     public static boolean turn(ClientPlayerEntity p, float yaw, float pitch, float tolerance) {
+        return turn(p, yaw, pitch, tolerance, Config.get().ac().maxTurnPerTick);
+    }
+
+    /** maxTurn: bir tickda eng ko'pi bilan shuncha gradus (umumiy sozlamadan sekinroq burilish uchun). */
+    public static boolean turn(ClientPlayerEntity p, float yaw, float pitch, float tolerance, int maxTurn) {
         Config.AntiCheat ac = Config.get().ac();
         pitch = MathHelper.clamp(pitch, -90.0f, 90.0f);
         float dy = MathHelper.wrapDegrees(yaw - p.getYaw());
         float dp = pitch - p.getPitch();
         if (ac.smoothRotation) {
             int jitter = ac.turnJitter > 0 ? RNG.nextInt(ac.turnJitter * 2 + 1) - ac.turnJitter : 0;
-            float max = Math.max(1, ac.maxTurnPerTick + jitter);
+            float max = Math.max(1, Math.min(maxTurn, ac.maxTurnPerTick) + jitter);
             float len = (float) Math.sqrt(dy * dy + dp * dp);
             if (len > max) {
                 // ikkala o'q bir vaqtda yetib kelishi uchun proporsional kamaytiramiz

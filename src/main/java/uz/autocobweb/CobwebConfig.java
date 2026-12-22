@@ -20,9 +20,8 @@ public class CobwebConfig {
     public int approachDist = 5;
     /** Dushman qayerda bo'lishini necha tick oldinga hisoblash. */
     public int lookahead = 3;
-    /** Oyoq bilan birga bosh balandligiga ham (ikki qavat) qo'yish ehtimoli (foiz). Har doim qo'ysa shubhali
-     * ko'rinadi, shuning uchun doim emas - tasodifiy. */
-    public int doubleWebChance = 35;
+    /** Dushman birinchi ipga tushgach gavda balandligiga ham (2-qavat) qo'yish ehtimoli (foiz). */
+    public int doubleWebChance = 40;
 
     /** Ustingizdan (mace bilan) tushayotgan dushman bo'lsa boshingiz ustiga. */
     public boolean antiMace = true;
@@ -33,10 +32,16 @@ public class CobwebConfig {
 
     /** Qo'yish masofasi (0.1 blok). */
     public int reachTenths = 45;
-    /** Qo'yishlar orasidagi kechikish (tick). */
-    public int placeDelay = 2;
-    /** Qo'yishdan oldin o'sha joyga qarash (anti-cheat burilish sozlamalari bilan). */
+    /** Bitta qo'ygach shuncha soniya yangisini qo'ymaydi (2-qavat bundan mustasno). */
+    public int cooldownSec = 30;
+    /** Cobweb qo'lga olingach qo'yishgacha eng kami (tick), ustiga 0-2 tasodifiy. */
+    public int selectDelay = 3;
+    /** Qo'ygach eski slotga qaytishgacha (tick), ustiga 0-2 tasodifiy. */
+    public int returnDelay = 3;
+    /** O'sha joyga o'zi burilishi; OFF - pritselingiz o'zi to'g'ri kelsagina qo'yadi. */
     public boolean rotate = true;
+    /** Burilish tezligi (gradus/tick). */
+    public int turnSpeed = 18;
     /** Hotbar'da bo'lmasa inventardan olib keladi. */
     public boolean fromInventory = true;
     /** O'yinchilardan tashqari dushman moblarga ham. */
@@ -45,6 +50,8 @@ public class CobwebConfig {
     public boolean ignoreFriends = true;
     public boolean messages = false;
     public boolean hud = true;
+    /** Eski fayldagi sozlamalarni bir marta yangilash uchun. */
+    public int version = 0;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static CobwebConfig instance = new CobwebConfig();
@@ -61,6 +68,10 @@ public class CobwebConfig {
             if (Files.exists(p)) {
                 CobwebConfig c = GSON.fromJson(Files.readString(p), CobwebConfig.class);
                 if (c != null) instance = c;
+            }
+            if (instance.version < 1) {
+                instance.version = 1;
+                instance.doubleWebChance = 40;
             }
             save();
         } catch (Exception e) {
