@@ -27,6 +27,8 @@ import uz.autotnt.AutoTntClient;
 import uz.autotnt.AutoTntConfig;
 import uz.autototem.AutoTotemClient;
 import uz.autototem.TotemConfig;
+import uz.autovault.AutoVaultClient;
+import uz.autovault.VaultConfig;
 import uz.bowaim.BowAimClient;
 import uz.bowaim.BowAimConfig;
 import uz.crystalhud.CrystalHudClient;
@@ -169,6 +171,7 @@ public final class Modules {
         BridgeConfig.save();
         PlayerChaseConfig.save();
         AimAssistConfig.save();
+        VaultConfig.save();
     }
 
     private static List<Module> build() {
@@ -858,6 +861,31 @@ public final class Modules {
                     bool("Shulker ham", "Shulker box'dan ham oladi", () -> c.shulkers, v -> c.shulkers = v),
                     bool("Shift - to'xtatish", "Shift bosib ochsangiz ishlamaydi", () -> c.shiftPause,
                             v -> c.shiftPause = v));
+        }));
+
+        l.add(new Module("Auto Vault", "Trial chamber: vault'ga qarab turadi va ichida ro'yxatdagi item ko'ringandagina "
+                + "kalitni tiqadi. Ko'ringan item tushishi serverga bog'liq (vanilla'da mukofot alohida tanlanadi)",
+                Module.Category.WORLD, () -> VaultConfig.get().enabled, v -> VaultConfig.get().enabled = v, () -> {
+            VaultConfig c = VaultConfig.get();
+            return List.of(
+                    key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", AutoVaultClient.keyToggle),
+                    items("Itemlar", "Vault'da shulardan biri ko'rinsagina kalit tiqiladi", c.items),
+                    group("Vault va kalit"),
+                    bool("Oddiy vault", "Trial key bilan ochiladiganlar", () -> c.normal, v -> c.normal = v),
+                    bool("Ominous vault", "Ominous trial key bilan ochiladiganlar", () -> c.ominous, v -> c.ominous = v),
+                    bool("Inventardan olish", "Kalit hotbar'da bo'lmasa inventardan oladi", () -> c.fromInventory,
+                            v -> c.fromInventory = v),
+                    items("Boshqa kalitlar", "Server o'z kalitini ishlatsa (trial key bo'lmasa) shu itemlar ham kalit",
+                            c.extraKeys),
+                    group("Vaqt"),
+                    num("Kechikish", "Kerakli item ko'ringach kutish", 0, 10, () -> c.delay, v -> c.delay = v,
+                            v -> v + " tick"),
+                    num("Tasodifiy qo'shimcha", "Kechikishga 0 dan shunchagacha qo'shiladi", 0, 8, () -> c.randomDelay,
+                            v -> c.randomDelay = v, v -> v + " tick"),
+                    bool("Ping hisobi", "Kalit serverga yetguncha item almashib ketadigan bo'lsa tiqmaydi",
+                            () -> c.pingCheck, v -> c.pingCheck = v),
+                    bool("Xabarlar", "Action bar xabarlari", () -> c.messages, v -> c.messages = v),
+                    bool("HUD", "Ekranda holat", () -> c.hud, v -> c.hud = v));
         }));
 
         l.add(new Module("Nametags+", "O'yinchi ustida ism, zirh, protection, qo'lidagilar va totem soni",
