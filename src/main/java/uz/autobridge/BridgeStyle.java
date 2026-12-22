@@ -1,16 +1,16 @@
 package uz.autobridge;
 
-/** Ko'prik qurish uslubi (ClickGUI'dagi "Turi" sozlamasi). */
+/** Ko'prik qurish uslubi (ClickGUI'dagi "Uslub" sozlamasi). Hammasi orqaga yurib quradi, Telly esa sakrab. */
 public enum BridgeStyle {
-    GOD("God Bridge", "Sprint bilan oldinga, pastga-oldinga qarab, har ~6 blokda sakraydi (klassik tez ko'prik)"),
-    BREEZY("Breezily", "Yugurmasdan, osoyishta oldinga yurib - eng ishonchli va legit ko'rinadigan"),
-    DOUBLE_GOD("Double God", "God Bridge, lekin har 2 blokda sakraydi - ko'proq masofani tezroq bosadi"),
-    ANDROMEDA("Andromeda", "Kamera umuman qimirlamaydi (silent) - eng tezi, sprint uzilmaydi"),
-    CLASSIC("Klassik", "Shift bosib, orqaga qarab (kamera burilib) orqaga-pastga yurib quradi"),
-    NINJA("Ninja", "Klassik kabi, lekin har blokdan keyin shift'ni bir zumga qo'yib yuboradi"),
-    SPEED("Speed", "Har qadamda sakrab-yugurib eng tez boradi (eng xavfli, ko'proq diqqat kerak)"),
-    WITCHLY("Witchly", "Breezy kabi, lekin tasodifiy mikro-pauzalar bilan - odam qo'li kabi ko'rinadi"),
-    JUMP("Jump Bridging", "Doim sakrab yuradi, tagida blok bo'lmasa havoda ham qo'yadi - kengroq bo'shliqlardan o'tadi");
+    NINJA("Ninja", "Orqaga yuradi, faqat blok chetida shift bosadi - xavfsiz va tez, boshlash uchun eng yaxshisi"),
+    CLASSIC("Shift (safe)", "Doim shift bosib orqaga yuradi - eng sekin, lekin yiqilish deyarli mumkin emas"),
+    GOD("God Bridge", "45° burilib, shiftsiz orqaga yuradi, har 8 blokda sakraydi"),
+    DOUBLE_GOD("Double God", "God Bridge, lekin har 4 blokda sakraydi - urib tushirish qiyinroq"),
+    SPEED("Speed", "45° burilib, shiftsiz va sakramasdan to'xtovsiz yuradi - yerda eng tez va tekis"),
+    BREEZY("Breezily", "To'g'ri orqaga yurib, A va D ni almashtirib bosadi (shiftsiz)"),
+    WITCHLY("Witchly", "Biroz qiyshiq qarab yuradi, tasodifiy to'xtab va shift bosib turadi - odamga eng o'xshashi"),
+    ANDROMEDA("Moonwalk", "To'g'ri orqaga, shiftsiz va sakramasdan yuradi"),
+    JUMP("Telly", "Oldinga yugurib sakraydi, havoda orqaga burilib blok qo'yadi - eng chiroyli, lekin xavfi ko'proq");
 
     public final String title;
     public final String desc;
@@ -18,6 +18,20 @@ public enum BridgeStyle {
     BridgeStyle(String title, String desc) {
         this.title = title;
         this.desc = desc;
+    }
+
+    /** Qarash orqa tomonga nisbatan necha gradus burilgan. */
+    float yawOffset() {
+        return switch (this) {
+            case GOD, DOUBLE_GOD, SPEED -> 45f;
+            case WITCHLY -> 18f;
+            default -> 0f;
+        };
+    }
+
+    /** Nechta blokdan keyin sakraydi (0 = sakramaydi). */
+    int jumpEvery() {
+        return this == GOD ? 8 : this == DOUBLE_GOD ? 4 : 0;
     }
 
     public static BridgeStyle of(int ordinal) {

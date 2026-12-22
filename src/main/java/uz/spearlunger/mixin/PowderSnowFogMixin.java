@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import uz.norender.NoRenderClient;
 import uz.norender.NoRenderConfig;
 
 /** NoRender: powder snow tumani - tuman ko'rish masofasigacha uzoqlashtiriladi. */
@@ -18,8 +19,7 @@ public class PowderSnowFogMixin {
     private void spearlunger$clear(FogData data, Camera camera, ClientWorld world, float viewDistance,
                                    RenderTickCounter tickCounter, CallbackInfo ci) {
         if (NoRenderConfig.on(NoRenderConfig.get().powderSnowFog)) {
-            data.environmentalStart = data.renderDistanceStart;
-            data.environmentalEnd = data.renderDistanceEnd;
+            NoRenderClient.clearFog(data, viewDistance);
         }
     }
 }

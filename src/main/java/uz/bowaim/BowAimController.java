@@ -1,5 +1,6 @@
 package uz.bowaim;
 
+import uz.spearlunger.Lang;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
@@ -11,41 +12,46 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.BowItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.entity.vehicle.AbstractMinecartEntity;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
+import uz.autotnt.AutoTntClient;
+import uz.autotrident.AutoTridentClient;
 import uz.autotnt.AutoTntConfig;
+import uz.playerchase.PlayerChaseClient;
+import uz.spearlunger.SmoothLook;
+import uz.spearlunger.TargetMotion;
 import uz.spearlunger.Rotations;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
-import uz.spearlunger.InvHelper;
 
 /**
  * Kamon/arbalet/trident bilan pritselga eng yaqin nishonni o'zi oladi.
- * O'q tushishi (gravitatsiya + havo qarshiligi), nishon qayerga yurayotgani / sakrayotgani va
+ * Faqat nishon pritselga yaqin bo'lganda ishlaydi. O'q tushishi, ping, nishon qayerga yurayotgani / sakrayotgani va
  * o'zingizning tezligingiz hisobga olinadi. Xohlasangiz o'zi otadi.
  */
 public class BowAimController {
     /** Snaryad fizikasi: tezlik, gravitatsiya, havo qarshiligi. */
     private record Ballistics(double speed, double gravity, double drag) {}
 
-    private final Map<UUID, Vec3d> lastPos = new HashMap<>();
-    private final Map<UUID, Vec3d> velocity = new HashMap<>();
     private LivingEntity target = null;
     private double targetDist = 0;
     private int crossCooldown = 0;
+    /** Pritsel hisoblangan nuqtada - hozir qo'yib yuborsa tegadi. */
+    private boolean ready = false;
+    /** Foydalanuvchi sichqonchani boshqa tomonga burdi - kamonni qo'yib yuborguncha aralashmaymiz. */
+    private boolean released = false;
 
     public void tick(MinecraftClient c) {
         ClientPlayerEntity p = c.player;
         if (p == null || c.world == null || c.interactionManager == null) {
             target = null;
-            lastPos.clear();
-            velocity.clear();
             return;
         }
         BowAimConfig cfg = BowAimConfig.get();
@@ -54,10 +60,11 @@ public class BowAimController {
             BowAimConfig.save();
             p.sendMessage(Text.literal(cfg.enabled ? "§aBow Aim: ON" : "§cBow Aim: OFF"), true);
         }
-        trackVelocities(c.world, p, cfg);
         if (crossCooldown > 0) crossCooldown--;
 
-        if (!cfg.enabled || InvHelper.screenOpen(c) || p.isSpectator()) {
+        ready = false;
+        if (!p.isUsingItem() && !(p.getMainHandStack().isOf(Items.CROSSBOW))) released = false;
+        if (!cfg.enabled || c.currentScreen != null || p.isSpectator() || othersBusy(c)) {
             target = null;
             return;
         }
@@ -68,7 +75,12 @@ public class BowAimController {
         boolean bow = false, tridentUse = false;
         if (p.isUsingItem() && p.getActiveItem().isOf(Items.BOW)) {
             float pull = BowItem.getPullProgress(p.getItemUseTime());
-            b = new Ballistics(Math.max(0.3f, pull) * 3.0, 0.05, 0.99);
+            if (pull * 100 < cfg.startCharge) {
+                target = null;
+                return;
+            }
+            // to'liq tortilgandagi kuchga mo'ljallanadi: aks holda boshida kamera osmonga ko'tarilib, keyin tushardi
+            b = new Ballistics(3.0, 0.05, 0.99);
             bow = true;
         } else if (cfg.trident && p.isUsingItem() && p.getActiveItem().isOf(Items.TRIDENT)) {
             b = new Ballistics(2.5, 0.05, 0.99);
@@ -91,20 +103,23 @@ public class BowAimController {
         }
 
         Vec3d eye = p.getEyePos();
-        target = pickTarget(c.world, p, eye, cfg);
+        target = released ? null : pickTarget(c.world, p, eye, cfg);
         if (target == null) return;
         targetDist = target.distanceTo(p);
 
-        float[] aim = solve(p, target, eye, b, cfg);
+        float[] aim = solve(c, p, target, eye, b, cfg);
         if (aim == null) return;
-        boolean aimed;
-        if (cfg.smooth) {
-            aimed = Rotations.turn(p, aim[0], aim[1], 1.0f);
-        } else {
-            p.setYaw(aim[0]);
-            p.setPitch(MathHelper.clamp(aim[1], -90.0f, 90.0f));
-            aimed = true;
+        if (SmoothLook.userPullsAway(p, aim[0], aim[1], 4f)) {
+            released = true;
+            target = null;
+            return;
         }
+        SmoothLook.towards(p, aim[0], aim[1], cfg.turnSpeed);
+        // nishon qancha uzoq bo'lsa, shuncha aniq turishi kerak
+        float tolerance = (float) Math.max(0.25, Math.toDegrees(Math.atan(0.22 / Math.max(1, targetDist))));
+        boolean aimed = Rotations.isAimed(p, aim[0], aim[1], tolerance);
+        ready = aimed && (!bow || BowItem.getPullProgress(p.getItemUseTime()) >= 0.95f)
+                && (!tridentUse || p.getItemUseTime() >= 10);
         if (!cfg.autoShoot || !aimed) return;
 
         if (bow && BowItem.getPullProgress(p.getItemUseTime()) >= cfg.shootCharge / 100.0f - 1e-3) {
@@ -118,11 +133,20 @@ public class BowAimController {
         }
     }
 
+    /** Rail/minecart ishlari yoki boshqa modul kamerani boshqaryapti - aralashmaymiz. */
+    private static boolean othersBusy(MinecraftClient c) {
+        if (AutoTntClient.CONTROLLER.busy() || PlayerChaseClient.CONTROLLER.busy() || AutoTridentClient.CONTROLLER.busy() || uz.spearlunger.SpearLungerClient.CONTROLLER.targeting()) return true;
+        HitResult h = c.crosshairTarget;
+        if (h instanceof EntityHitResult e) return e.getEntity() instanceof AbstractMinecartEntity;
+        return h instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK
+                && c.world.getBlockState(b.getBlockPos()).isIn(BlockTags.RAILS);
+    }
+
     // ------------------------------------------------------------ nishon
     private LivingEntity pickTarget(ClientWorld w, ClientPlayerEntity p, Vec3d eye, BowAimConfig cfg) {
         Vec3d look = p.getRotationVec(1.0f);
         if (cfg.stickyTarget && target != null && valid(w, p, target, eye, cfg)
-                && angleTo(look, eye, aimPoint(target, cfg)) <= cfg.fov * 1.5) {
+                && angleTo(look, eye, aimPoint(target, cfg)) <= cfg.fov * 1.5 + 4) {
             return target;
         }
         LivingEntity best = null;
@@ -177,97 +201,79 @@ public class BowAimController {
     }
 
     // ------------------------------------------------------------ ballistika
+    /** Auto Trident uchun: hozir otilsa nishonga tegadigan {yaw, pitch} yoki null. */
+    public float[] tridentAim(MinecraftClient c, ClientPlayerEntity p, LivingEntity e) {
+        return solve(c, p, e, p.getEyePos(), new Ballistics(2.5, 0.05, 0.99), BowAimConfig.get());
+    }
+
     /** {yaw, pitch}: nishon o'q yetib borguncha qayerda bo'lishini bir necha marta aniqlashtiradi. */
-    private float[] solve(ClientPlayerEntity p, LivingEntity e, Vec3d eye, Ballistics b, BowAimConfig cfg) {
+    private float[] solve(MinecraftClient c, ClientPlayerEntity p, LivingEntity e, Vec3d eye, Ballistics b, BowAimConfig cfg) {
         Vec3d start = eye.add(0, -0.1, 0);
-        Vec3d base = aimPoint(e, cfg);
-        Vec3d v = cfg.predict ? velocity.getOrDefault(e.getUuid(), Vec3d.ZERO) : Vec3d.ZERO;
+        Vec3d offset = aimPoint(e, cfg).subtract(e.getEntityPos());
         Vec3d self = p.getVelocity();
         Vec3d selfAdd = cfg.selfVelocity ? new Vec3d(self.x, p.isOnGround() ? 0 : self.y, self.z) : Vec3d.ZERO;
-        double ticks = base.distanceTo(start) / b.speed;
+        double lat = TargetMotion.latency(c) + 1;   // server qo'yib yuborishda oldingi tickdagi qarashni ishlatadi
+        double ticks = e.getEntityPos().distanceTo(start) / b.speed;
         float[] res = null;
-        Vec3d pred = base;
-        for (int iter = 0; iter < 4; iter++) {
-            double t = Math.min(ticks, 60);
-            pred = base.add(v.x * t, 0, v.z * t);
-            if (!e.isOnGround() && cfg.predict) {
-                // havoda: gravitatsiya bilan tushishi
-                double y = 0, vy = v.y;
-                for (int i = 0; i < (int) t; i++) {
-                    vy = (vy - 0.08) * 0.98;
-                    y += vy;
-                }
-                pred = pred.add(0, Math.max(y, -6), 0);
-            }
+        Vec3d pred = null;
+        for (int iter = 0; iter < 5; iter++) {
+            double t = Math.min(ticks, 80);
+            // o'q uchguncha + ping: ekrandagi nishon eski, otish paketi ham serverga kech yetadi
+            pred = (cfg.predict ? TargetMotion.predict(c.world, e, t + lat) : TargetMotion.serverPos(e)).add(offset);
             // o'q bizning tezligimizni ham oladi, u ham havo qarshiligi bilan so'nadi
             double decay = b.drag >= 1.0 ? t : (1 - Math.pow(b.drag, t)) / (1 - b.drag);
             pred = pred.subtract(selfAdd.multiply(decay));
             res = pitchFor(start, pred, b);
             if (res == null) return null;
-            ticks = res[2];
+            if (Math.abs(res[1] - ticks) < 0.05) break;
+            ticks = res[1];
         }
-        return new float[] { Rotations.yawTo(eye, pred), res[1] };
+        return new float[] { Rotations.yawTo(eye, pred), res[0] };
     }
 
-    /** {_, pitch, ticks} yoki null (yetib bormaydi). Ikki yechimdan pastroq yoyni tanlaydi. */
+    /** {pitch, ticks} yoki null (yetib bormaydi). Har doim past (tez) yoy - osmonga qarab otilmaydi. */
     private static float[] pitchFor(Vec3d start, Vec3d target, Ballistics b) {
-        double dx = target.x - start.x, dz = target.z - start.z;
-        double dist = Math.sqrt(dx * dx + dz * dz);
-        double dy = target.y - start.y;
-        float straight = (float) -Math.toDegrees(Math.atan2(dy, dist));
-        if (b.gravity == 0) return new float[] { 0, straight, (float) (Math.hypot(dist, dy) / b.speed) };
-        if (dist < 0.5) return new float[] { 0, straight, 1 };
-        float best = Float.NaN;
-        int bestTicks = 0;
-        double bestErr = 1.0;   // 1 blokdan ko'p xato bo'lsa yechim yo'q
-        for (float pitch = -80.0f; pitch <= 80.0f; pitch += 0.2f) {
-            double rad = Math.toRadians(pitch);
-            double vh = Math.cos(rad) * b.speed, vy = -Math.sin(rad) * b.speed;
-            double x = 0, y = 0;
-            for (int i = 1; i <= 200 && vh > 1e-4; i++) {
-                double nx = x + vh, ny = y + vy;
-                if (nx >= dist) {
-                    double hy = y + (ny - y) * ((dist - x) / (nx - x));
-                    double err = Math.abs(hy - dy) + Math.abs(pitch - straight) * 0.001;
-                    if (err < bestErr) {
-                        bestErr = err;
-                        best = pitch;
-                        bestTicks = i;
-                    }
-                    break;
-                }
-                x = nx;
-                y = ny;
-                vh *= b.drag;
-                vy = vy * b.drag - b.gravity;
-                if (y < dy - 60) break;
+        double dist = Math.hypot(target.x - start.x, target.z - start.z), dy = target.y - start.y;
+        double straight = -Math.toDegrees(Math.atan2(dy, dist));
+        if (b.gravity == 0 || dist < 0.5) return new float[] { (float) straight, (float) (Math.hypot(dist, dy) / b.speed) };
+        // tepaga ko'targan sari balandlik oshadi: birinchi yetgan burchak va undan oldingisi orasini ikkiga bo'lamiz
+        double low = straight, high = Double.NaN;
+        for (double a = straight; a >= Math.max(-89, straight - 50); a -= 1) {
+            double[] h = heightAt(a, dist, b);
+            if (h != null && h[0] >= dy) {
+                high = a;
+                break;
             }
+            low = a;
         }
-        if (Float.isNaN(best)) return null;
-        return new float[] { 0, best, bestTicks };
+        if (Double.isNaN(high)) return null;
+        for (int i = 0; i < 12; i++) {
+            double mid = (low + high) / 2;
+            double[] h = heightAt(mid, dist, b);
+            if (h != null && h[0] >= dy) high = mid;
+            else low = mid;
+        }
+        double[] h = heightAt(high, dist, b);
+        return h == null ? null : new float[] { (float) high, (float) h[1] };
+    }
+
+    /** Shu burchakda otilgan o'q dist masofaga yetganda {balandlik, tick}; yetmasa null. */
+    private static double[] heightAt(double pitch, double dist, Ballistics b) {
+        double rad = Math.toRadians(pitch), vh = Math.cos(rad) * b.speed, vy = -Math.sin(rad) * b.speed, x = 0, y = 0;
+        for (int i = 0; i < 120 && vh > 1e-3; i++) {
+            if (x + vh >= dist) {
+                double k = (dist - x) / vh;
+                return new double[] { y + vy * k, i + k };
+            }
+            x += vh;
+            y += vy;
+            vh *= b.drag;
+            vy = vy * b.drag - b.gravity;
+        }
+        return null;
     }
 
     // ------------------------------------------------------------ yordamchilar
-    private void trackVelocities(ClientWorld w, ClientPlayerEntity self, BowAimConfig cfg) {
-        for (PlayerEntity t : w.getPlayers()) track(t);
-        if (cfg.mobs) {
-            for (LivingEntity e : w.getEntitiesByClass(LivingEntity.class, self.getBoundingBox().expand(cfg.range),
-                    e -> e instanceof Monster)) track(e);
-        }
-    }
-
-    private void track(LivingEntity t) {
-        Vec3d cur = t.getEntityPos();
-        Vec3d prev = lastPos.get(t.getUuid());
-        if (prev != null) {
-            Vec3d now = cur.subtract(prev);
-            // keskin o'zgarishlarni (strafe) yumshatamiz
-            Vec3d old = velocity.getOrDefault(t.getUuid(), now);
-            velocity.put(t.getUuid(), now.multiply(0.6).add(old.multiply(0.4)));
-        }
-        lastPos.put(t.getUuid(), cur);
-    }
-
     private static boolean isFriend(PlayerEntity t) {
         String name = t.getName().getString();
         for (String f : AutoTntConfig.get().friends) if (f.equalsIgnoreCase(name)) return true;
@@ -277,6 +283,6 @@ public class BowAimController {
     public String hudLine(MinecraftClient c) {
         BowAimConfig cfg = BowAimConfig.get();
         if (c.player == null || !cfg.enabled || !cfg.hud || target == null) return null;
-        return String.format("§cAim: §f%s §7(%.1f m)", target.getName().getString(), targetDist);
+        return String.format((ready ? Lang.t("§a● OTING: ") : "§cAim: ") + "§f%s §7(%.1f m)", target.getName().getString(), targetDist);
     }
 }

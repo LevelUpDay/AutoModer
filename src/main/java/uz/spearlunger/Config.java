@@ -23,10 +23,8 @@ public class Config {
         public boolean gcdFix = true;
         /** Nishonga "qarab turibdi" deb hisoblash chegarasi (gradus). */
         public int aimTolerance = 8;
-        /** X: mace faqat haqiqatan nishonga qarab turganda uradi. */
+        /** Auto Mace: mace faqat haqiqatan nishonga qarab turganda uradi. */
         public boolean requireLookAt = true;
-        /** X: mace'ga almashtirish va urish bir tickda (OFF bo'lsa mace zarbi juda kuchsiz chiqadi). */
-        public boolean sameTickSwap = true;
         /** Har bir lunge oldidan 0..N tick tasodifiy kutish. */
         public int randomDelayMax = 0;
         /** TNT: har bir blok/minecart oldidan unga qarab burilish. */
@@ -63,18 +61,20 @@ public class Config {
     public int minDurability = 10;
     /** Eski sozlama (rMode'ga almashdi), faylni buzmaslik uchun qoldirilgan. */
     public boolean holdToggle = false;
-    /** R: 0 = avto (bir bosish yoqadi/o'chiradi, bosib turish - qo'yib yuborguncha), 1 = bosib turish, 2 = bosib yoqish. */
+    /** R: 0 = bosib turish, 1 = bitta bosish - bitta lunge, 2 = bosib yoqish / yana bosib o'chirish. */
     public int rMode = 0;
+    public int version = 0;
     /** Ekranda lunge holati (cooldown, ochlik). */
     public boolean hud = true;
     /**
      * Cooldown skip: server STAB'da hujum tezligini OLDINGI tickda qo'lda bo'lgan narsadan oladi (atribut faqat
-     * player tick'ida yangilanadi). Har tick bo'sh slotdan nayzaga o'tib jab qilamiz va shu zahoti bo'sh slotga
-     * qaytamiz - bo'sh qo'l tezligi (5 tick) + server'ning 5 tick "grace"i = har doim o'tadi. 1 nayza = har tickda lunge.
+     * player tick'ida yangilanadi): bo'sh slotdan nayzaga o'tib shu tickda jab qilinsa har doim o'tadi.
      * Hotbar'da bo'sh slot (yoki qurol bo'lmagan narsa) bo'lishi kerak.
      */
     public boolean fastSwitch = false;
-    /** fastSwitch: hotbar'da 2-chi Lunge nayza bo'lsa har tickda IKKALASI bilan jab - 2 barobar tez uchish. */
+    /** fastSwitch: jab'lar orasi (tick, 4 = 0.2 soniya) - har tickda bo'lsa bir bosishda 100 blok uchib ketadi. */
+    public int fastGap = 4;
+    /** fastSwitch: hotbar'da 2-chi Lunge nayza bo'lsa navbatma-navbat ishlatadi (oraliq bir xil). */
     public boolean dualSpear = false;
 
     /** X uchun qidiruv: gorizontal masofa (blok). */
@@ -85,20 +85,20 @@ public class Config {
     public int targetSelect = 0;
     /** X: o'yinchilardan tashqari dushman moblarni ham nishonga olish. */
     public boolean targetMobs = false;
-    /** X: uzoqda pitch = 0 qilib qarash (Lunge impulsi faqat gorizontal, pastga qarasa kuchsiz). */
-    public boolean flattenPitch = true;
-    /** X: faqat havoda ishga tushadi (mace uchun tushish masofasi kerak). */
-    public boolean targetRequireAir = true;
     /** X: yerda bo'lsangiz wind charge bilan sakrab, keyin lunge qiladi. */
     public boolean windChargeJump = true;
     /** X: nishongacha shu masofada mace bilan uradi (blok). */
     public double maceReach = 3.0;
     /** X: eng ko'pi bilan shuncha tick ishlaydi. */
-    public int targetTimeoutTicks = 200;
+    public int targetTimeoutTicks = 400;
+    /** X: kamera bir tickda eng ko'pi bilan shuncha gradus buriladi. */
+    public int targetTurnSpeed = 18;
 
     public AntiCheat antiCheat = new AntiCheat();
 
-    /** ClickGUI: asosiy rang (Theme.ACCENT_NAMES) va panellar joyi. */
+    /** 0 = English, 1 = O'zbekcha (Lang). */
+    public int language = 0;
+    /** ClickGUI: asosiy rang (Theme.ACCENT_NAMES). */
     public int guiAccent = 0;
     /** Arraylist HUD: yoqilgan modullar ro'yxati ekran chetida. */
     public boolean arraylist = true;
@@ -111,7 +111,6 @@ public class Config {
     public boolean arraylistCustomPos = false;
     public int arraylistX = 6;
     public int arraylistY = 32;
-    public Map<String, int[]> guiPanels = new HashMap<>();
 
     /**
      * Profillar: masalan "Bedwars", "PvP" - har birida qaysi modullar yoqilgan/o'chirilgani alohida saqlanadi.
@@ -142,7 +141,12 @@ public class Config {
                 if (c != null) instance = c;
             }
             instance.ac();
-            if (instance.guiPanels == null) instance.guiPanels = new HashMap<>();
+            if (instance.version < 1) {
+                // eski: 0 = avto, 1 = bosib turish, 2 = bosib yoqish
+                instance.rMode = instance.rMode == 2 ? 2 : 0;
+                instance.targetTimeoutTicks = Math.max(400, instance.targetTimeoutTicks);
+            }
+            instance.version = 1;
             if (instance.profiles == null) instance.profiles = new LinkedHashMap<>();
             if (instance.activeProfile == null) instance.activeProfile = "Standart";
             save();   // yangi maydonlarni faylga yozib qo'yamiz

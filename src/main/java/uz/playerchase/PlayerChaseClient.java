@@ -15,8 +15,7 @@ import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public class PlayerChaseClient implements ClientModInitializer {
-    public static KeyBinding keyChase;    // eng yaqin/pritseldagi o'yinchiga uchib boradi
-    public static KeyBinding keyToggle;   // modulni yoqish/o'chirish (tugma berilmagan)
+    public static KeyBinding keyChase;    // yoqish/o'chirish (yoqilsa darhol nishonga boradi)
     public static final PlayerChaseController CONTROLLER = new PlayerChaseController();
 
     @Override
@@ -25,8 +24,6 @@ public class PlayerChaseClient implements ClientModInitializer {
         KeyBinding.Category cat = KeyBinding.Category.create(Identifier.of("playerchase", "main"));
         keyChase = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.playerchase.chase", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
-        keyToggle = KeyBindingHelper.registerKeyBinding(
-                new KeyBinding("key.playerchase.toggle", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 
         ClientTickEvents.START_CLIENT_TICK.register(CONTROLLER::tick);
         HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS,

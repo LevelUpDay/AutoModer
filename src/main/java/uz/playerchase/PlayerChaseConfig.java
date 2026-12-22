@@ -8,30 +8,35 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class PlayerChaseConfig {
-    /** Modul yoqilganmi (ClickGUI'da chap tugma) - tugma faqat shu yoqilganda ishlaydi. */
-    public boolean enabled = true;
+    /** Yoqilsa nishonga boradi, yetgach (yoki imkoni qolmasa) o'zi o'chadi. O'yinga kirganda har doim o'chiq. */
+    public boolean enabled = false;
+    public int version = 0;
     /** Nishon qidirish masofasi (blok). */
-    public int range = 60;
-    /** 0 = eng yaqin, 1 = qarash (pritsel) bo'yicha eng yaqin. */
+    public int range = 80;
+    /** 0 = eng yaqin, 1 = pritselga eng yaqin. */
     public int targetSelect = 0;
     public boolean ignoreFriends = true;
 
-    /** Nishondan shuncha baland uchib boradi, keyin sho'ng'iydi. */
-    public int attackHeight = 8;
-    /** Yetib borishiga shuncha tick qolganda elytra'ni yechib mace'ga o'tadi. */
-    public int unequipLead = 8;
-    /** Firework'lar orasida eng kami. */
-    public int fireworkDelay = 10;
+    public boolean useElytra = true;
+    /** Nishondan shuncha baland uchadi, keyin elytra'ni yechib mace bilan tushadi. */
+    public int attackHeight = 12;
+    /** Firework'lar orasida eng kami (tick). */
+    public int fireworkDelay = 15;
     /** Elytra shundan kam durability bo'lsa ishlatilmaydi. */
-    public int minDurability = 1;
-    /** Firework bo'lmasa oyoq ostiga wind charge bilan otilib uchadi. */
-    public boolean windTakeoff = true;
-    /** Elytra/firework bo'lmasa, qarab turgan tomonga (nishon ustiga hisoblab) pearl otadi. */
-    public boolean pearlFallback = true;
-    /** Nishonga yetib, mace bilan urgandan keyin o'zi o'chadi. */
-    public boolean autoOffAfterHit = true;
-    /** Eng ko'pi shuncha tick ishlaydi (keyin o'zi bekor qiladi). */
-    public int timeoutTicks = 400;
+    public int minDurability = 5;
+
+    public boolean usePearl = true;
+    /** Bitta quvishda eng ko'pi bilan nechta pearl. */
+    public int maxPearls = 4;
+
+    /** Kerakli narsa hotbar'da bo'lmasa E bilan inventardan oladi, tugagach qaytaradi. */
+    public boolean fromInventory = true;
+    /** Yerda yetib borsa qilich bilan bir marta uradi. */
+    public boolean hitOnArrive = true;
+    /** Kamera bir tickda eng ko'pi bilan shuncha gradus buriladi. */
+    public int turnSpeed = 18;
+    /** Eng ko'pi shuncha tick ishlaydi. */
+    public int timeoutTicks = 800;
 
     public boolean messages = true;
     public boolean hud = true;
@@ -51,7 +56,17 @@ public class PlayerChaseConfig {
             if (Files.exists(p)) {
                 PlayerChaseConfig c = GSON.fromJson(Files.readString(p), PlayerChaseConfig.class);
                 if (c != null) instance = c;
+                if (instance.version < 2) {   // eski sozlamalar boshqa uchish mantig'iga moslangan edi
+                    int range = instance.range, select = instance.targetSelect;
+                    boolean friends = instance.ignoreFriends;
+                    instance = new PlayerChaseConfig();
+                    instance.range = range;
+                    instance.targetSelect = select;
+                    instance.ignoreFriends = friends;
+                }
             }
+            instance.version = 2;
+            instance.enabled = false;
             save();
         } catch (Exception e) {
             e.printStackTrace();

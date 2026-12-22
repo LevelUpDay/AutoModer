@@ -17,6 +17,11 @@ public class ClutchConfig {
     public boolean slime = true;
     public boolean cobweb = true;
     public boolean hay = true;
+    public boolean windCharge = true;
+    public boolean boat = true;
+    public boolean vines = true;
+    public boolean berries = true;
+    public boolean honey = true;
     public boolean scaffolding = true;
     /** Qo'ngach suvni paqirga qaytarib oladi. */
     public boolean pickupWater = true;

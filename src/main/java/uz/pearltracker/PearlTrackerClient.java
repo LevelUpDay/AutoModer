@@ -1,5 +1,6 @@
 package uz.pearltracker;
 
+import uz.spearlunger.Lang;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -81,7 +82,7 @@ public class PearlTrackerClient implements ClientModInitializer {
             if (t == null) continue;
             TRACKS.add(t);
             if (cfg.chat && ANNOUNCED.add(pearl.getUuid())) {
-                p.sendMessage(Text.literal(String.format("§d%s §7pearl otdi: §f%.0f %.0f %.0f",
+                p.sendMessage(Text.literal(String.format(Lang.t("§d%s §7pearl otdi: §f%.0f %.0f %.0f"),
                         t.owner, t.landing.x, t.landing.y, t.landing.z)), false);
             }
         }
@@ -141,7 +142,7 @@ public class PearlTrackerClient implements ClientModInitializer {
             }
             double[] top = pr.project(l.add(0, 1.2, 0));
             if (top != null) {
-                String label = String.format("⬇ %s%s §f%.1fs §7%.0fm", t.mine() ? "(men) " : "", t.owner,
+                String label = String.format("⬇ %s%s §f%.1fs §7%.0fm", t.mine() ? Lang.t("(men) ") : "", t.owner,
                         t.ticks / 20.0, pr.distance(t.landing));
                 int tw = c.textRenderer.getWidth(label);
                 ctx.fill((int) top[0] - tw / 2 - 3, (int) top[1] - 11, (int) top[0] + tw / 2 + 3, (int) top[1], 0x90000000);

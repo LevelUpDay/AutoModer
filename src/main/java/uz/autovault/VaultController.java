@@ -1,5 +1,6 @@
 package uz.autovault;
 
+import uz.spearlunger.Lang;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.VaultBlock;
 import net.minecraft.block.entity.VaultBlockEntity;
@@ -106,7 +107,7 @@ public class VaultController {
 
         if (target == null || !keep(c.world, p, cfg, target)) setTarget(findVault(c.world, p, cfg));
         if (target == null) {
-            status = "vault yo'q";
+            status = Lang.t("vault yo'q");
             if (++idleTicks >= RELEASE_AFTER) release(c, p);
             return;
         }
@@ -117,7 +118,7 @@ public class VaultController {
         // ---- kalit oldindan qo'lda turadi: item ko'ringanda faqat bosish qoladi
         int key = findKey(p, cfg, st.get(VaultBlock.OMINOUS));
         if (key < 0) {
-            status = "kalit yo'q";
+            status = Lang.t("kalit yo'q");
             aimedTicks = 0;
             return;
         }
@@ -129,10 +130,10 @@ public class VaultController {
         aimedTicks = aimed && ready ? aimedTicks + 1 : 0;
 
         if (waitTicks > 0) {
-            status = "natija kutilmoqda";
+            status = Lang.t("natija kutilmoqda");
             return;
         }
-        status = shown.isEmpty() ? "kutilmoqda" : "ko'rinyapti: " + shown.getName().getString();
+        status = shown.isEmpty() ? Lang.t("kutilmoqda") : Lang.t("ko'rinyapti: ") + shown.getName().getString();
         // aimedTicks: kalit ham, qarash ham serverga oldingi ticklarda yetib borgan bo'lsin
         if (aimedTicks < 3 || c.currentScreen != null || p.isUsingItem() || p.isSneaking()) return;
         if (st.get(VaultBlock.VAULT_STATE) != VaultState.ACTIVE || !matches(cfg, shown) || !onTime(p, cfg)) return;
@@ -160,7 +161,7 @@ public class VaultController {
         if (count(p, usedKey) < keysBefore) {
             waitTicks = 0;
             fails = 0;
-            if (cfg.messages) p.sendMessage(Text.literal("§aAuto Vault: kalit tiqildi - §f" + wanted), true);
+            if (cfg.messages) p.sendMessage(Text.literal(Lang.t("§aAuto Vault: kalit tiqildi - §f") + wanted), true);
             return;
         }
         if (--waitTicks > 0 || target == null) return;
@@ -168,7 +169,7 @@ public class VaultController {
         if (++fails >= MAX_FAILS) {
             skipUntil.put(target, ticks + SKIP_TICKS);
             if (cfg.messages) {
-                p.sendMessage(Text.literal("§eAuto Vault: vault kalitni qabul qilmayapti - 1 daqiqa tegilmaydi"), true);
+                p.sendMessage(Text.literal(Lang.t("§eAuto Vault: vault kalitni qabul qilmayapti - 1 daqiqa tegilmaydi")), true);
             }
         }
     }

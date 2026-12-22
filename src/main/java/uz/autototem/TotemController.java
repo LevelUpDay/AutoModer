@@ -1,5 +1,6 @@
 package uz.autototem;
 
+import uz.spearlunger.Lang;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -57,7 +58,7 @@ public class TotemController {
 
         boolean offTotem = p.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING);
         if (hadOffhandTotem && !offTotem && phase == Phase.IDLE && cfg.popMessage && p.isAlive()) {
-            say(p, "§6Totem ishlatildi! §7Qoldi: §f" + count(p));
+            say(p, Lang.t("§6Totem ishlatildi! §7Qoldi: §f") + count(p));
         }
         hadOffhandTotem = offTotem;
 

@@ -1,5 +1,6 @@
 package uz.spearlunger.gui;
 
+import uz.spearlunger.Lang;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -41,8 +42,8 @@ public class ItemPickerScreen extends Screen {
         gridX = (width - cols * CELL) / 2;
         gridY = 56;
         rows = Math.max(1, (height - gridY - 30) / CELL);
-        search = new TextFieldWidget(textRenderer, gridX, 30, cols * CELL - 150, 18, Text.literal("Qidirish"));
-        search.setPlaceholder(Text.literal("§7Qidirish..."));
+        search = new TextFieldWidget(textRenderer, gridX, 30, cols * CELL - 150, 18, Text.literal(Lang.t("Qidirish")));
+        search.setPlaceholder(Text.literal(Lang.t("§7Qidirish...")));
         search.setChangedListener(s -> scroll = 0);
         addDrawableChild(search);
         setInitialFocus(search);
@@ -77,15 +78,15 @@ public class ItemPickerScreen extends Screen {
         refresh();
         super.render(ctx, mouseX, mouseY, delta);
         int accent = Theme.accent();
-        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal(title.getString() + " §7(" + ids.size() + " ta tanlangan)"),
+        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal(title.getString() + " §7(" + ids.size() + Lang.t(" ta tanlangan)")),
                 width / 2, 12, Theme.TEXT);
 
         // tugmalar: faqat tanlanganlar / tozalash
         int bx = btnX();
         ctx.fill(bx, 30, bx + 90, 48, onlySelected ? accent : Theme.WIDGET_BG);
-        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal("Tanlanganlar"), bx + 45, 35, Theme.TEXT);
+        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal(Lang.t("Tanlanganlar")), bx + 45, 35, Theme.TEXT);
         ctx.fill(bx + 94, 30, bx + 146, 48, Theme.WIDGET_BG);
-        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal("Tozalash"), bx + 120, 35, Theme.TEXT);
+        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal(Lang.t("Tozalash")), bx + 120, 35, Theme.TEXT);
 
         ctx.fill(gridX - 2, gridY - 2, gridX + cols * CELL + 2, gridY + rows * CELL + 2, Theme.PANEL_BG);
         Item hovered = null;
@@ -104,7 +105,7 @@ public class ItemPickerScreen extends Screen {
         }
         String hint = hovered != null
                 ? new ItemStack(hovered).getName().getString() + " §7" + Registries.ITEM.getId(hovered)
-                : "§7Bosing - tanlash/olib tashlash  •  G'ildirak - aylantirish  •  Esc - orqaga";
+                : Lang.t("§7Bosing - tanlash/olib tashlash  •  G'ildirak - aylantirish  •  Esc - orqaga");
         ctx.drawCenteredTextWithShadow(textRenderer, Text.literal(hint), width / 2, gridY + rows * CELL + 8, Theme.TEXT);
     }
 

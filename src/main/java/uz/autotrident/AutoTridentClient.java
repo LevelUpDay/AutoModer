@@ -1,4 +1,4 @@
-package uz.autopotion;
+package uz.autotrident;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -14,20 +14,24 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
-public class AutoPotionClient implements ClientModInitializer {
-    public static KeyBinding keyToggle;   // tugma berilmagan, ClickGUI'da sozlanadi
-    public static final PotionController CONTROLLER = new PotionController();
+public class AutoTridentClient implements ClientModInitializer {
+    public static KeyBinding keyToggle, keyRiptide, keyThrow;
+    public static final TridentController CONTROLLER = new TridentController();
 
     @Override
     public void onInitializeClient() {
-        PotionConfig.load();
-        KeyBinding.Category cat = KeyBinding.Category.create(Identifier.of("autopotion", "main"));
+        TridentConfig.load();
+        KeyBinding.Category cat = KeyBinding.Category.create(Identifier.of("autotrident", "main"));
         keyToggle = KeyBindingHelper.registerKeyBinding(
-                new KeyBinding("key.autopotion.toggle", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
+                new KeyBinding("key.autotrident.toggle", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
+        keyRiptide = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.autotrident.riptide", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, cat));
+        keyThrow = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.autotrident.throw", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_N, cat));
 
         ClientTickEvents.START_CLIENT_TICK.register(CONTROLLER::tick);
         HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS,
-                Identifier.of("autopotion", "status"), AutoPotionClient::renderHud);
+                Identifier.of("autotrident", "status"), AutoTridentClient::renderHud);
     }
 
     private static void renderHud(DrawContext ctx, RenderTickCounter tickCounter) {
@@ -36,6 +40,6 @@ public class AutoPotionClient implements ClientModInitializer {
         String line = CONTROLLER.hudLine(c);
         if (line == null) return;
         int x = ctx.getScaledWindowWidth() - c.textRenderer.getWidth(line) - 6;
-        ctx.drawTextWithShadow(c.textRenderer, Text.literal(line), x, 66, 0xFFFFFFFF);
+        ctx.drawTextWithShadow(c.textRenderer, Text.literal(line), x, 162, 0xFFFFFFFF);
     }
 }

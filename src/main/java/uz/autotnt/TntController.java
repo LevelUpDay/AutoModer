@@ -1,5 +1,6 @@
 package uz.autotnt;
 
+import uz.spearlunger.Lang;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
@@ -67,6 +68,11 @@ public class TntController {
     private int pendingTicks = 0;
     private boolean drawing = false;      // kamonni o'zimiz tortib turibmiz (useKey bosilgan, ignition uchun)
 
+    /** Hozir rail/minecart/yoqish bajarilyapti - Bow Aim kabi modullar kameraga tegmasin. */
+    public boolean busy() {
+        return !steps.isEmpty() || pendingRail != null || drawing;
+    }
+
     // ------------------------------------------------------------ tick
     public void tick(MinecraftClient client) {
         ClientPlayerEntity p = client.player;
@@ -83,7 +89,7 @@ public class TntController {
         while (AutoTntClient.keyProfile.wasPressed()) {
             cfg.active = (cfg.active + 1) % cfg.profiles.length;
             AutoTntConfig.save();
-            say(p, "§bProfil: " + (cfg.active + 1) + "/" + cfg.profiles.length, true);
+            say(p, Lang.t("§bProfil: ") + (cfg.active + 1) + "/" + cfg.profiles.length, true);
         }
         while (AutoTntClient.keySettings.wasPressed()) {
             Module m = Modules.byName("Auto TNT Cart");
@@ -149,7 +155,7 @@ public class TntController {
         } finally {
             aborting = false;
         }
-        say(p, "§7Auto TNT: to'xtatildi (mishka qo'yib yuborildi).", true);
+        say(p, Lang.t("§7Auto TNT: to'xtatildi (mishka qo'yib yuborildi)."), true);
     }
 
     private void runSteps(AutoTntConfig.Profile cf) {
@@ -209,13 +215,13 @@ public class TntController {
         c.options.useKey.setPressed(false);
 
         if (cf.friendRadius > 0 && nearFriend(w, Vec3d.ofCenter(rail), cf.friendRadius)) {
-            return "portlash joyi yaqinida do'st bor";
+            return Lang.t("portlash joyi yaqinida do'st bor");
         }
         if (mode == 3 && !w.getBlockState(rail).isOf(Blocks.ACTIVATOR_RAIL)) {
-            return "olov rejimi Activator: activator rail qo'ying";
+            return Lang.t("olov rejimi Activator: activator rail qo'ying");
         }
         final int cartSlot = ensure(c, p, swaps, Items.TNT_MINECART, reserved);
-        if (cartSlot < 0) return "TNT minecart yo'q (hotbar/inventar)";
+        if (cartSlot < 0) return Lang.t("TNT minecart yo'q (hotbar/inventar)");
 
         int bowSlot = -1;
         boolean flame = false;
@@ -224,7 +230,7 @@ public class TntController {
             if (bowSlot >= 0) {
                 ItemStack bow = p.getInventory().getStack(bowSlot);
                 if (p.getProjectileType(bow).isEmpty() && !p.getAbilities().creativeMode) {
-                    say(p, "§eAuto TNT: o'q yo'q, kamonsiz yoqaman.", false);
+                    say(p, Lang.t("§eAuto TNT: o'q yo'q, kamonsiz yoqaman."), false);
                     bowSlot = -1;
                 } else {
                     flame = hasEnchant(bow, "flame");
@@ -240,14 +246,14 @@ public class TntController {
         if (igniter != null) {
             ignSlot = ensure(c, p, swaps, igniter, reserved);
             if (ignSlot < 0) {
-                return (igniter == Items.FIRE_CHARGE ? "fire charge" : "flint and steel") + " yo'q (hotbar/inventar)"
-                        + (useBow ? ", kamonda Flame ham yo'q" : "");
+                return (igniter == Items.FIRE_CHARGE ? "fire charge" : "flint and steel") + Lang.t(" yo'q (hotbar/inventar)")
+                        + (useBow ? Lang.t(", kamonda Flame ham yo'q") : "");
             }
         }
         int redSlot = -1;
         if (mode == 3) {
             redSlot = ensure(c, p, swaps, Items.REDSTONE_BLOCK, reserved);
-            if (redSlot < 0) return "redstone block yo'q (hotbar/inventar)";
+            if (redSlot < 0) return Lang.t("redstone block yo'q (hotbar/inventar)");
         }
 
         // olovni o'q yo'liga (cart va siz orasidagi blokka) qo'yamiz
@@ -274,7 +280,7 @@ public class TntController {
                     if (canPlaceOnTop(w, rail.down().offset(d))) { cand = rail.down().offset(d); break; }
                 }
                 if (cand != null) addUse(c, p, redSlot, cand);
-                else steps.add(() -> { say(p, "§eRedstone block qo'yib bo'lmadi (joy mos emas).", false); return true; });
+                else steps.add(() -> { say(p, Lang.t("§eRedstone block qo'yib bo'lmadi (joy mos emas)."), false); return true; });
             }
             if (useBow) steps.add(new BowShotStep(c, p, bowSlot, rail, Math.max(4, cfg.bowPullTicks)));
         }
@@ -289,7 +295,7 @@ public class TntController {
         });
 
         say(p, "§aAuto TNT" + (carts > 1 ? " x" + carts : "")
-                + (useBow ? (flame ? " (Flame kamon)" : onPath ? " (olov + kamon)" : " (flint + kamon)") : ""), true);
+                + (useBow ? (flame ? Lang.t(" (Flame kamon)") : onPath ? Lang.t(" (olov + kamon)") : Lang.t(" (flint + kamon)")) : ""), true);
         ok(p);
         return null;
     }
@@ -317,7 +323,7 @@ public class TntController {
             if (!found.isEmpty()) target = found.get(0).getBoundingBox().getCenter().add(0, -0.1, 0);
             if (target == null) {
                 if (++t > 40) {
-                    say(p, "§eMinecart paydo bo'lmadi, otilmadi.", false);
+                    say(p, Lang.t("§eMinecart paydo bo'lmadi, otilmadi."), false);
                     return true;
                 }
                 return false;
@@ -338,7 +344,7 @@ public class TntController {
             if (!p.isUsingItem() || !p.getActiveItem().isOf(Items.BOW)) {
                 if (++t <= 3) return false;
                 release();
-                say(p, "§eKamon tortilmadi.", false);
+                say(p, Lang.t("§eKamon tortilmadi."), false);
                 return true;
             }
             if (p.getItemUseTime() < pull || (!aimed && p.getItemUseTime() < pull + 20)) return false;
@@ -367,13 +373,13 @@ public class TntController {
         if (vel == null || vel.lengthSquared() < 0.01) return null;
         Vec3d eye = p.getEyePos();
         BlockHitResult hit = simulate(c.world, p, eye, vel);
-        if (hit == null) return "§7O'q tushadigan joy: yo'q";
+        if (hit == null) return Lang.t("§7O'q tushadigan joy: yo'q");
         BlockPos g = findGround(c.world, hit);
-        if (g == null) return "§7O'q tushadigan joy: yer yo'q";
+        if (g == null) return Lang.t("§7O'q tushadigan joy: yer yo'q");
         AutoTntConfig.Profile cf = AutoTntConfig.get().p();
         double d = eye.distanceTo(Vec3d.ofCenter(g.up()));
-        String tag = d > cf.reachTenths / 10.0 ? "§c(uzoq)" : d < cf.minSelfDistTenths / 10.0 ? "§c(yaqin)" : "§a(OK)";
-        return String.format("§7O'q tushadi: %.1f blok %s", d, tag);
+        String tag = d > cf.reachTenths / 10.0 ? Lang.t("§c(uzoq)") : d < cf.minSelfDistTenths / 10.0 ? Lang.t("§c(yaqin)") : "§a(OK)";
+        return String.format(Lang.t("§7O'q tushadi: %.1f blok %s"), d, tag);
     }
 
     /** O'qning uchish yo'lini (gravitatsiya + qarshilik) hisoblab, tegadigan blokni topadi. */
@@ -497,7 +503,7 @@ public class TntController {
                     e -> e.getType() == EntityType.TNT_MINECART);
             if (found.isEmpty()) {
                 if (++waited > 40) {
-                    say(p, "§eMinecart paydo bo'lmadi, yoqilmadi.", false);
+                    say(p, Lang.t("§eMinecart paydo bo'lmadi, yoqilmadi."), false);
                     return true;
                 }
                 return false;
@@ -532,7 +538,7 @@ public class TntController {
                     e -> e.getType() == EntityType.TNT_MINECART);
             if (found.isEmpty()) return true;
             if (++waited > 100) {
-                say(p, "§eOldingi minecart portlamadi, zanjir davom etmasligi mumkin.", false);
+                say(p, Lang.t("§eOldingi minecart portlamadi, zanjir davom etmasligi mumkin."), false);
                 return true;
             }
             return false;

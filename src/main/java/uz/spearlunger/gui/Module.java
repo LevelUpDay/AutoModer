@@ -8,7 +8,8 @@ import java.util.function.Supplier;
 /** ClickGUI'dagi bitta modul: chap tugma yoqadi/o'chiradi, o'ng tugma sozlamalarini ochadi. */
 public final class Module {
     public enum Category {
-        COMBAT("Combat"), MOVEMENT("Movement"), WORLD("World"), RENDER("Render"), CLIENT("Client");
+        /** CLIENT alohida bo'lim emas - Render ichida, pastki guruh bo'lib turadi. */
+        PVP("PvP"), MOVEMENT("Movement"), RENDER("Render"), CLIENT("Client");
 
         public final String title;
 

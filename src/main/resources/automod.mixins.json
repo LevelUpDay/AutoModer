@@ -6,6 +6,7 @@
   "client": [
     "HandledScreenAccessor",
     "MinecraftClientAccessor",
+    "MinecraftClientMixin",
     "EntityStatusMixin",
     "OverlayRendererMixin",
     "GameRendererMixin",
@@ -13,13 +14,20 @@
     "WaterFogMixin",
     "LavaFogMixin",
     "PowderSnowFogMixin",
-    "BlindnessFogMixin",
-    "DarknessFogMixin",
+    "AirFogMixin",
+    "EffectFogMixin",
+    "LightmapMixin",
+    "StormSkyMixin",
+    "EntityFireMixin",
     "WeatherMixin",
     "ParticleManagerMixin",
     "PacketGateMixin",
     "SelectedSlotSyncMixin",
-    "VaultSharedDataAccessor"
+    "VaultSharedDataAccessor",
+    "WorldRendererMixin",
+    "LivingEntityRendererMixin",
+    "KeyboardInputMixin",
+    "MouseMixin"
   ],
   "injectors": {
     "defaultRequire": 1

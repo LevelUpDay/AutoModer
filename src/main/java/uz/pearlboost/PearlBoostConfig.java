@@ -14,9 +14,12 @@ public class PearlBoostConfig {
     /** Hotbar'da bo'lmasa inventardan oladi (keyin joyiga qaytaradi). */
     public boolean fromInventory = true;
 
-    /** Ping'ni avtomatik hisobga olish (client'dagi pearl server'nikidan orqada). */
-    public boolean autoPing = true;
-    /** Qo'shimcha tuzatish (tick): wind charge erta otilsa +, kech otilsa -. */
+    /** Pearl yo'nalishi: 0 = qaragan tomonga, 1 = tik yuqoriga, 2 = qaragan tomonga 60 gradus tepaga. */
+    public int direction = 0;
+    /** Tegmasa, pearl hali havoda bo'lsa yana shuncha marta otadi. */
+    public int retries = 2;
+    public int version = 0;
+    /** Qo'shimcha tuzatish (tick). Kechikish pearl'ning o'zidan o'lchanadi, odatda 0. */
     public int latencyOffset = 0;
     public boolean messages = true;
 
@@ -35,7 +38,9 @@ public class PearlBoostConfig {
             if (Files.exists(p)) {
                 PearlBoostConfig c = GSON.fromJson(Files.readString(p), PearlBoostConfig.class);
                 if (c != null) instance = c;
+                if (instance.version < 2) instance.latencyOffset = 0;   // eski (noto'g'ri) hisobga moslangan tuzatish
             }
+            instance.version = 2;
             save();
         } catch (Exception e) {
             e.printStackTrace();
