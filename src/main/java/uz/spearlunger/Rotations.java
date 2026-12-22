@@ -14,6 +14,14 @@ public final class Rotations {
 
     private Rotations() {}
 
+    /** Nuqtadan qutigacha (eng yaqin joyi) masofa. */
+    public static double boxDistance(Vec3d from, net.minecraft.util.math.Box b) {
+        double x = Math.max(0, Math.max(b.minX - from.x, from.x - b.maxX));
+        double y = Math.max(0, Math.max(b.minY - from.y, from.y - b.maxY));
+        double z = Math.max(0, Math.max(b.minZ - from.z, from.z - b.maxZ));
+        return Math.sqrt(x * x + y * y + z * z);
+    }
+
     public static float yawTo(Vec3d from, Vec3d to) {
         return (float) (MathHelper.atan2(to.z - from.z, to.x - from.x) * 180.0 / Math.PI) - 90.0f;
     }
@@ -40,7 +48,7 @@ public final class Rotations {
         float dp = pitch - p.getPitch();
         if (ac.smoothRotation) {
             int jitter = ac.turnJitter > 0 ? RNG.nextInt(ac.turnJitter * 2 + 1) - ac.turnJitter : 0;
-            float max = Math.max(1, Math.min(maxTurn, ac.maxTurnPerTick) + jitter);
+            float max = Math.max(1, Math.min(Math.min(maxTurn, ac.maxTurnPerTick) + jitter, SmoothLook.limit));
             float len = (float) Math.sqrt(dy * dy + dp * dp);
             if (len > max) {
                 // ikkala o'q bir vaqtda yetib kelishi uchun proporsional kamaytiramiz
@@ -48,6 +56,9 @@ public final class Rotations {
                 dp *= max / len;
             }
         }
+        float part = SmoothLook.allowed(p, dy, dp);
+        dy *= part;
+        dp *= part;
         if (ac.gcdFix) {
             float g = gcd();
             dy = Math.round(dy / g) * g;

@@ -7,7 +7,14 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.BlockItem;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
@@ -27,6 +34,10 @@ public class FastPlaceClient implements ClientModInitializer {
     private static final int VANILLA_COOLDOWN = 4;
     public static KeyBinding keyToggle;
     private static boolean wasEnabled = false;
+    private static final ItemStack WIND = new ItemStack(Items.WIND_CHARGE);
+    /** Oxirgi wind charge ishlatilgan payt (o'yinchi yoshi, tick). */
+    private static int windAt = -1000;
+    private static boolean windCooling = false;
 
     @Override
     public void onInitializeClient() {
@@ -40,7 +51,11 @@ public class FastPlaceClient implements ClientModInitializer {
 
     private static void tick(MinecraftClient c) {
         ClientPlayerEntity p = c.player;
-        if (p == null || c.interactionManager == null) return;
+        if (p == null || c.world == null || c.interactionManager == null) return;
+        if (p.getItemCooldownManager().isCoolingDown(WIND)) {   // wind charge hozirgina otildi
+            if (!windCooling) windAt = p.age;
+            windCooling = true;
+        } else windCooling = false;
         FastPlaceConfig cfg = FastPlaceConfig.get();
         while (keyToggle.wasPressed()) {
             cfg.enabled = !cfg.enabled;
@@ -55,28 +70,49 @@ public class FastPlaceClient implements ClientModInitializer {
         }
         wasEnabled = cfg.enabled;
         if (!cfg.enabled || InvHelper.screenOpen(c) || !c.options.useKey.isPressed() || p.isUsingItem()) return;
-        Hand hand = blockHand(p);
-        if (cfg.onlyBlocks && hand == null) return;
+        Hand hand = blockHand(p, cfg);
+        if (hand == null || !allowed(p, cfg) || opens(c, p)) return;
 
         MinecraftClientAccessor acc = (MinecraftClientAccessor) c;
         // vanilla aynan shu tickda ishlatdi (kechikishni 4 ga qo'ydi)
         if (acc.fastplace$getItemUseCooldown() != VANILLA_COOLDOWN) return;
 
-        if (hand != null) {
-            for (int i = 1; i < Math.max(1, cfg.perTick); i++) {
-                HitResult hr = p.raycast(p.getBlockInteractionRange(), 1.0f, false);
-                if (hr.getType() != HitResult.Type.BLOCK || !(p.getStackInHand(hand).getItem() instanceof BlockItem)) break;
-                ActionResult r = c.interactionManager.interactBlock(p, hand, (BlockHitResult) hr);
-                if (!r.isAccepted()) break;
-                p.swingHand(hand);
-            }
+        for (int i = 1; i < Math.max(1, cfg.perTick); i++) {
+            HitResult hr = p.raycast(p.getBlockInteractionRange(), 1.0f, false);
+            if (hr.getType() != HitResult.Type.BLOCK || !fast(p.getStackInHand(hand), cfg)) break;
+            ActionResult r = c.interactionManager.interactBlock(p, hand, (BlockHitResult) hr);
+            if (!r.isAccepted()) break;
+            p.swingHand(hand);
         }
         acc.fastplace$setItemUseCooldown(Math.max(1, Math.min(VANILLA_COOLDOWN, cfg.delay)));
     }
 
-    private static Hand blockHand(ClientPlayerEntity p) {
-        if (p.getMainHandStack().getItem() instanceof BlockItem) return Hand.MAIN_HAND;
-        if (p.getOffHandStack().getItem() instanceof BlockItem) return Hand.OFF_HAND;
-        return null;
+    /** Blokmi va ro'yxatda o'chirilmaganmi. */
+    private static boolean fast(ItemStack s, FastPlaceConfig cfg) {
+        return s.getItem() instanceof BlockItem && !cfg.off.contains(Registries.ITEM.getId(s.getItem()).toString());
+    }
+
+    private static Hand blockHand(ClientPlayerEntity p, FastPlaceConfig cfg) {
+        ItemStack main = p.getMainHandStack();
+        if (main.getItem() instanceof BlockItem) return fast(main, cfg) ? Hand.MAIN_HAND : null;
+        // o'ng qo'ldagi narsaning o'zi ishlatilsa (wind charge, pearl, paqir...) u tezlashmasin
+        boolean idle = main.isEmpty() || main.contains(DataComponentTypes.WEAPON) || main.contains(DataComponentTypes.TOOL);
+        return idle && fast(p.getOffHandStack(), cfg) ? Hand.OFF_HAND : null;
+    }
+
+    private static boolean allowed(ClientPlayerEntity p, FastPlaceConfig cfg) {
+        return switch (cfg.when) {
+            case 1 -> !p.isOnGround();
+            case 2 -> p.age - windAt >= 0 && p.age - windAt < 100;
+            default -> true;
+        };
+    }
+
+    /** Eshik, tugma, sandiq kabi bosiladigan blokka qaralyapti - tez-tez ochib-yopib yubormaymiz. */
+    private static boolean opens(MinecraftClient c, ClientPlayerEntity p) {
+        if (p.isSneaking() || !(c.crosshairTarget instanceof BlockHitResult h) || h.getType() != HitResult.Type.BLOCK) return false;
+        BlockState s = c.world.getBlockState(h.getBlockPos());
+        return s.createScreenHandlerFactory(c.world, h.getBlockPos()) != null || s.isIn(BlockTags.DOORS) || s.isIn(BlockTags.TRAPDOORS)
+                || s.isIn(BlockTags.FENCE_GATES) || s.isIn(BlockTags.BUTTONS) || s.isOf(Blocks.LEVER);
     }
 }

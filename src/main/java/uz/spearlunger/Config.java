@@ -64,6 +64,8 @@ public class Config {
     /** R: 0 = bosib turish, 1 = bitta bosish - bitta lunge, 2 = bosib yoqish / yana bosib o'chirish. */
     public int rMode = 0;
     public int version = 0;
+    /** Bir nechta tugmali bog'lashlar (KeyCombo): tugma id'si -> {qo'shimcha tugmalar..., asosiy tugma}. */
+    public Map<String, java.util.List<String>> combos = new LinkedHashMap<>();
     /** Ekranda lunge holati (cooldown, ochlik). */
     public boolean hud = true;
     /**
@@ -118,6 +120,8 @@ public class Config {
      */
     public Map<String, Map<String, Boolean>> profiles = new LinkedHashMap<>();
     public String activeProfile = "Standart";
+    /** Tayyor profillar (BedWars, Crystal PvP, SMP) bir marta qo'shilgan. */
+    public boolean presetsAdded = false;
 
     public AntiCheat ac() {
         if (antiCheat == null) antiCheat = new AntiCheat();

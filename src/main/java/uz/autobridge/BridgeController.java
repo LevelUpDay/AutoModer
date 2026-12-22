@@ -57,6 +57,26 @@ public class BridgeController {
     private boolean lookedBack;
     private String status = null;
 
+    private Float hiredYaw = null;
+
+    /** Auto PvP: shu yo'nalishga ko'prik (kamera qayerga qarashidan qat'i nazar). */
+    public void engage(float yaw) {
+        if (state != State.IDLE) return;
+        hiredYaw = yaw;
+        BridgeConfig.get().enabled = true;
+    }
+
+    public void dismiss() {
+        if (hiredYaw != null) BridgeConfig.get().enabled = false;
+    }
+
+    public boolean hired() { return hiredYaw != null; }
+
+    /** Hozir quriladigan yo'nalish. */
+    public float yaw() { return dirYaw; }
+
+    public int placed() { return placed; }
+
     public boolean busy() {
         return state != State.IDLE;
     }
@@ -83,6 +103,7 @@ public class BridgeController {
         }
         if (cfg.enabled && state == State.IDLE) begin(c, p, cfg);
         if (!cfg.enabled && state == State.RUNNING) stop(null);
+        if (!cfg.enabled && state == State.IDLE) hiredYaw = null;
         switch (state) {
             case RUNNING -> run(c, p, cfg);
             case STOPPING -> stopping(c, p, cfg);
@@ -99,7 +120,7 @@ public class BridgeController {
             return;
         }
         style = BridgeStyle.of(cfg.style);
-        double rad = Math.toRadians(p.getYaw()), dx = -Math.sin(rad), dz = Math.cos(rad);
+        double rad = Math.toRadians(hiredYaw != null ? hiredYaw : p.getYaw()), dx = -Math.sin(rad), dz = Math.cos(rad);
         Direction x = dx > 0 ? Direction.EAST : Direction.WEST, z = dz > 0 ? Direction.SOUTH : Direction.NORTH;
         boolean xMain = Math.abs(dx) >= Math.abs(dz);
         a = xMain ? x : z;
@@ -144,7 +165,7 @@ public class BridgeController {
         cfg.enabled = false;
         BridgeConfig.save();
         ClientPlayerEntity p = MinecraftClient.getInstance().player;
-        if (msg != null && cfg.messages && p != null) p.sendMessage(Text.literal("§6Auto Bridge: " + msg), true);
+        if (msg != null && hiredYaw == null && cfg.messages && p != null) p.sendMessage(Text.literal("§6Auto Bridge: " + msg), true);
         Steer.press(MinecraftClient.getInstance(), null, true, false, false);
         state = State.STOPPING;
         stopTicks = 0;
@@ -402,7 +423,7 @@ public class BridgeController {
 
     // ------------------------------------------------------------ bloklar
     /** Grip uchun: 3 = arzon (jun, taxta, tosh...), 2 = boshqa to'liq blok, 0 = yaramaydi. */
-    private static int score(ItemStack s) {
+    public static int score(ItemStack s) {
         if (!(s.getItem() instanceof BlockItem bi)) return 0;
         String id = Grip.id(s);
         if (id.matches("cobblestone|cobbled_deepslate|dirt|netherrack|stone|andesite|diorite|granite|tuff"

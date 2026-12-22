@@ -55,6 +55,35 @@ public class PlayerChaseController {
     private final Deque<int[]> borrowed = new ArrayDeque<>();
     private String status = "";
 
+    /** Auto PvP bergan nishon va ruxsatlar (null = foydalanuvchining o'zi yoqqan). */
+    private static PlayerEntity hired = null;
+    private static boolean hiredFly = false, hiredPearl = false;
+
+    public void engage(PlayerEntity t, boolean fly, boolean pearl) {
+        if (phase != Phase.IDLE) return;
+        hired = t;
+        hiredFly = fly;
+        hiredPearl = pearl;
+        PlayerChaseConfig.get().enabled = true;
+    }
+
+    public void dismiss() { if (hired != null) PlayerChaseConfig.get().enabled = false; }
+
+    public boolean idle() { return phase == Phase.IDLE && !PlayerChaseConfig.get().enabled; }
+
+    /** Elytra va firework bormi, tepasi ochiqmi. */
+    public static boolean flightReady(MinecraftClient c, ClientPlayerEntity p) {
+        PlayerChaseConfig cfg = PlayerChaseConfig.get();
+        boolean use = cfg.useElytra;
+        PlayerEntity was = hired;
+        hired = null;
+        cfg.useElytra = true;
+        boolean ok = canFly(p, cfg) && openSky(c, p);
+        cfg.useElytra = use;
+        hired = was;
+        return ok;
+    }
+
     public boolean busy() {
         return phase != Phase.IDLE && phase != Phase.FINISH;
     }
@@ -73,7 +102,7 @@ public class PlayerChaseController {
         if (p == null || c.world == null || c.interactionManager == null || !p.isAlive()) {
             if (phase != Phase.IDLE) releaseKeys(c);
             phase = Phase.IDLE;
-            target = null;
+            target = hired = null;
             borrowed.clear();
             cfg.enabled = false;
             return;
@@ -117,7 +146,7 @@ public class PlayerChaseController {
     }
 
     private void start(MinecraftClient c, ClientPlayerEntity p, PlayerChaseConfig cfg) {
-        target = pick(c, p, cfg);
+        target = hired != null ? hired : pick(c, p, cfg);
         if (target == null) {
             say(p, "§cChase: " + cfg.range + Lang.t(" blok ichida o'yinchi yo'q"));
             cfg.enabled = false;
@@ -155,7 +184,7 @@ public class PlayerChaseController {
         if (c.currentScreen != null) return;
         InvHelper.select(p, original);
         borrowed.clear();
-        target = null;
+        target = hired = null;
         set(Phase.IDLE);
     }
 
@@ -257,7 +286,7 @@ public class PlayerChaseController {
     }
 
     private static boolean canFly(ClientPlayerEntity p, PlayerChaseConfig cfg) {
-        return cfg.useElytra && (firework(p.getOffHandStack()) || find(p, PlayerChaseController::firework) >= 0)
+        return (hired != null ? hiredFly : cfg.useElytra) && (firework(p.getOffHandStack()) || find(p, PlayerChaseController::firework) >= 0)
                 && (elytra(p.getEquippedStack(EquipmentSlot.CHEST)) || find(p, PlayerChaseController::elytra) >= 0);
     }
 
@@ -271,7 +300,7 @@ public class PlayerChaseController {
             if (!firework(p.getOffHandStack()) && take(c, p, PlayerChaseController::firework)) return;
             if (take(c, p, PlayerChaseController::mace)) return;
             if (worn && take(c, p, PlayerChaseController::chestplate)) return;
-        } else if (cfg.usePearl && take(c, p, PlayerChaseController::pearl)) {
+        } else if ((hired != null ? hiredPearl : cfg.usePearl) && take(c, p, PlayerChaseController::pearl)) {
             return;
         }
         if (c.currentScreen == null) set(Phase.GROUND);
@@ -310,7 +339,7 @@ public class PlayerChaseController {
             }
             // qochayotgan odam ham biz kabi tez yuguradi - yaqinroqda ham pearl kerak
             double away = TargetMotion.velocity(target, 8).horizontalLength();
-            if (d > (away > 0.2 ? 5.5 : 8) && cfg.usePearl && pearls < cfg.maxPearls && find(p, PlayerChaseController::pearl) >= 0
+            if (d > (away > 0.2 ? 5.5 : 8) && (hired != null ? hiredPearl : cfg.usePearl) && pearls < cfg.maxPearls && find(p, PlayerChaseController::pearl) >= 0
                     && !p.getItemCooldownManager().isCoolingDown(new ItemStack(Items.ENDER_PEARL)) && throwPearl(c, p, cfg)) {
                 run(c, p, d);
                 return;
@@ -363,6 +392,7 @@ public class PlayerChaseController {
     private void arrive(MinecraftClient c, ClientPlayerEntity p, PlayerChaseConfig cfg) {
         if (!cfg.hitOnArrive || struck || find(p, PlayerChaseController::melee) < 0) {
             end(c, "§aChase: " + target.getName().getString() + Lang.t(" ga yetib keldi"));
+            uz.autocpvp.AutoCpvpClient.CONTROLLER.onArrive();
             return;
         }
         status = Lang.t("zarba");
@@ -383,6 +413,7 @@ public class PlayerChaseController {
         p.swingHand(Hand.MAIN_HAND);
         struck = true;
         end(c, "§aChase: " + target.getName().getString() + Lang.t(" ga yetib urdi"));
+        uz.autocpvp.AutoCpvpClient.CONTROLLER.onArrive();
     }
 
     private void lookAtBody(ClientPlayerEntity p, PlayerChaseConfig cfg) {
@@ -575,7 +606,7 @@ public class PlayerChaseController {
     }
 
     private static void say(ClientPlayerEntity p, String msg) {
-        if (PlayerChaseConfig.get().messages) p.sendMessage(Text.literal(msg), true);
+        if (PlayerChaseConfig.get().messages && hired == null) p.sendMessage(Text.literal(msg), true);
     }
 
     public String hudLine() {

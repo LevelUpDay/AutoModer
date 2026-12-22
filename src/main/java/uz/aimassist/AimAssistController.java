@@ -64,6 +64,7 @@ public class AimAssistController {
 
     // urish
     private int attackDelay = -1;
+    private boolean delayed = false;
     private int jumpLead = JUMP_TO_FALL;
     private boolean pressJump = false, noSprint = false;
     private int sprintOff = 0, resumeSprint = 0;
@@ -72,6 +73,18 @@ public class AimAssistController {
     // slot (qalqonga bolta / qurol olish)
     private int axeSlot = -1, backSlot = -1, slotTimer = 0;
     private int lastSlot = -1, slotAge = 0;
+
+    /** Auto PvP yaqin jangni shu modulga topshiradi: nishon va sozlamani o'zi beradi (faqat shu tick uchun). */
+    private LivingEntity hired = null;
+    private AimAssistConfig hiredCfg = null;
+
+    public void hire(LivingEntity t, AimAssistConfig cfg) {
+        hired = t;
+        hiredCfg = cfg;
+    }
+
+    /** Qalqonni sindirish uchun bolta qo'lda - qurolni almashtirmang. */
+    public boolean swapping() { return axeSlot >= 0; }
 
     public void tick(MinecraftClient c) {
         ClientPlayerEntity p = c.player;
@@ -86,6 +99,9 @@ public class AimAssistController {
             AimAssistConfig.save();
             p.sendMessage(Text.literal(cfg.enabled ? "§aAim Assist: ON" : "§cAim Assist: OFF"), true);
         }
+        LivingEntity boss = hired;
+        hired = null;
+        if (boss != null) cfg = hiredCfg;
         pressJump = false;
         noSprint = false;
         if (resumeSprint > 0) resumeSprint--;
@@ -98,9 +114,9 @@ public class AimAssistController {
         slotAge = slot == lastSlot ? slotAge + 1 : 0;
         lastSlot = slot;
 
-        if (!cfg.enabled || c.currentScreen != null || p.isSpectator() || !p.isAlive() || p.isGliding() || aimingItem(p)
-                || PlayerChaseClient.CONTROLLER.busy() || uz.autotrident.AutoTridentClient.CONTROLLER.busy() || uz.spearlunger.SpearLungerClient.CONTROLLER.targeting()
-                || AutoMaceClient.CONTROLLER.busy() || AutoClutchClient.CONTROLLER.busy()
+        if (!cfg.enabled || boss == null && uz.autopvp.PvpConfig.get().enabled || c.currentScreen != null || p.isSpectator() || !p.isAlive() || p.isGliding() || aimingItem(p)
+                || boss == null && (PlayerChaseClient.CONTROLLER.busy() || uz.autotrident.AutoTridentClient.CONTROLLER.busy() || uz.autocpvp.AutoCpvpClient.CONTROLLER.busy() || uz.spearlunger.SpearLungerClient.CONTROLLER.targeting()
+                || AutoMaceClient.CONTROLLER.busy() || AutoClutchClient.CONTROLLER.busy())
                 || (cfg.weaponOnly && !isWeapon(p.getMainHandStack()) && axeSlot < 0)) {
             reset(p);
             return;
@@ -114,7 +130,7 @@ public class AimAssistController {
             if (ey * userYaw + ep * userPitch < 0) yieldLeft = 5;
         }
 
-        LivingEntity t = pickTarget(c, p, cfg);
+        LivingEntity t = boss != null ? boss : pickTarget(c, p, cfg);
         if (t != target) {
             target = t;
             reactionLeft = cfg.reactionTicks > 0 ? RNG.nextInt(cfg.reactionTicks + 1) : 0;
@@ -208,6 +224,11 @@ public class AimAssistController {
         float g = gcd();
         float dy = (int) ((turnYaw * progress - doneYaw) / g) * g;
         float dp = (int) ((turnPitch * progress - donePitch) / g) * g;
+        float part = uz.spearlunger.SmoothLook.allowed(p, dy, dp);
+        if (part < 1) {
+            dy = (int) (dy * part / g) * g;
+            dp = (int) (dp * part / g) * g;
+        }
         if (dy == 0 && dp == 0) return;
         float before = p.getPitch();
         p.changeLookDirection(dy / 0.15, dp / 0.15);   // vanilla sichqoncha yo'li (kamera silliq)
@@ -259,7 +280,9 @@ public class AimAssistController {
 
     private void attack(MinecraftClient c, ClientPlayerEntity p, AimAssistConfig cfg, double dist, double reach, float left) {
         PiercingWeaponComponent piercing = p.getMainHandStack().get(DataComponentTypes.PIERCING_WEAPON);
-        boolean crit = cfg.jumpCrit && piercing == null && canCrit(c, p);
+        // 1.8 uslubidagi serverlarda cooldown yo'q: sakrab kutish foydasiz, sekundiga ~8-10 marta uramiz
+        boolean fast = p.getAttackCooldownProgressPerTick() < 3;
+        boolean crit = cfg.jumpCrit && piercing == null && !fast && canCrit(c, p);
 
         if (crit && p.isOnGround()) {
             sprintOff = 0;
@@ -295,6 +318,10 @@ public class AimAssistController {
         if (p.getAttackCooldownProgress(0.5f) < 1f || distractLeft > 0) return;
         // tushish vaqti qisqa - kechikish undan oshib ketmasin
         if (attackDelay < 0) attackDelay = cfg.attackRandomDelay > 0 ? RNG.nextInt(cfg.attackRandomDelay + 1) : 0;
+        if (fast && !delayed) {
+            attackDelay = 1 + RNG.nextInt(2);
+            delayed = true;
+        }
         if (attackDelay > 0 && !(crit && landsSoon(c, p))) {
             attackDelay--;
             return;
@@ -308,6 +335,7 @@ public class AimAssistController {
             hit(c, p);
         }
         attackDelay = -1;
+        delayed = false;
         noSprint = false;
         if (wasSprinting) resumeSprint = 4;
         wasSprinting = false;

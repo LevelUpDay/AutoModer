@@ -25,6 +25,7 @@ import net.minecraft.world.RaycastContext;
 import uz.autotnt.AutoTntConfig;
 import uz.spearlunger.InvHelper;
 import uz.spearlunger.Rotations;
+import uz.spearlunger.TargetMotion;
 
 import java.util.HashMap;
 import java.util.List;
@@ -80,6 +81,31 @@ public class CobwebController {
     private UUID firstTarget = null;
     private long firstAt = 0;
 
+    public boolean busy() { return phase != Phase.IDLE; }
+
+    private final CobwebConfig hiredCfg = new CobwebConfig();
+    private UUID hired = null;
+    private int hiredTicks = 0;
+
+    /** Auto PvP: faqat shu dushmanga bitta cobweb (modul o'chiq bo'lsa ham). */
+    public void engage(LivingEntity t, int turnSpeed, boolean inventory) {
+        hired = t.getUuid();
+        hiredTicks = 20;
+        hiredCfg.enabled = true;
+        hiredCfg.stillTicks = 2;
+        hiredCfg.cooldownSec = 0;
+        hiredCfg.selectDelay = 1;
+        hiredCfg.hud = false;
+        hiredCfg.targetMobs = true;
+        hiredCfg.antiMace = false;
+        hiredCfg.antiWeb = CobwebConfig.get().enabled && CobwebConfig.get().antiWeb;
+        hiredCfg.turnSpeed = turnSpeed;
+        hiredCfg.fromInventory = inventory;
+    }
+
+    /** Oxirgi cobweb'dan beri necha tick o'tdi. */
+    public long sincePlaced() { return ticks - lastPlaced; }
+
     public void tick(MinecraftClient c) {
         ClientPlayerEntity p = c.player;
         ticks++;
@@ -101,6 +127,10 @@ public class CobwebController {
             p.sendMessage(Text.literal(cfg.enabled ? "§aAuto Cobweb: ON" : "§cAuto Cobweb: OFF"), true);
         }
         trackVelocities(c.world, p);
+        if (hired != null) {
+            if (--hiredTicks <= 0 && phase == Phase.IDLE && firstWeb == null) hired = null;
+            else cfg = hiredCfg;
+        }
 
         if (InvHelper.screenOpen(c) || p.isSpectator()) return;
         if (!cfg.enabled) {
@@ -275,6 +305,10 @@ public class CobwebController {
             }
             if (pl == null && cfg.trapApproach && d <= cfg.approachDist + 1) {
                 pl = approach(w, p, e, reach, cfg, current);
+            }
+            if (pl == null && hired != null && e.isOnGround()) {   // yon tomonga yuryapti: bir ozdan keyin o'tadigan katagiga
+                Vec3d to = TargetMotion.predict(w, e, TargetMotion.latency(MinecraftClient.getInstance()) + 3);
+                pl = placement(w, p, BlockPos.ofFloored(to.x, e.getY() + 0.2, to.z), reach, Lang.t("Kelyapti"), e.getUuid(), current);
             }
             if (pl != null && d < bestD) {
                 bestD = d;
@@ -451,7 +485,7 @@ public class CobwebController {
 
     private List<LivingEntity> enemies(ClientWorld w, ClientPlayerEntity self, CobwebConfig cfg, double range) {
         return w.getEntitiesByClass(LivingEntity.class, self.getBoundingBox().expand(range), e -> {
-            if (e == self || !e.isAlive() || e.distanceTo(self) > range) return false;
+            if (e == self || !e.isAlive() || e.distanceTo(self) > range || hired != null && !e.getUuid().equals(hired)) return false;
             if (e.isTouchingWater()) return false;   // suvda cobweb ishlamaydi
             if (e instanceof PlayerEntity pl) {
                 return !pl.isSpectator() && !pl.isCreative() && !(cfg.ignoreFriends && isFriend(pl));

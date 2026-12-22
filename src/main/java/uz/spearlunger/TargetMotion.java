@@ -20,7 +20,7 @@ import java.util.Map;
  * uchun serverdan kelgan oxirgi haqiqiy joylar eslab qolinadi va tezlik bir necha tick bo'yicha o'rtacha olinadi.
  */
 public final class TargetMotion {
-    private static final int SIZE = 40;
+    private static final int SIZE = 256;
 
     private static final class Track {
         final Vec3d[] pos = new Vec3d[SIZE];
@@ -94,7 +94,8 @@ public final class TargetMotion {
         int window = (int) Math.max(4, Math.min(12, t * 0.6)) / 2 * 2;
         Vec3d v = velocity(e, window);
         if (e.isGliding()) return base.add(v.multiply(t));
-        Vec3d flat = dodging(e) ? middle(e, t) : new Vec3d(v.x * t, 0, v.z * t);
+        double[] beat = rhythm(e);
+        Vec3d flat = beat != null ? swing(beat, t) : dodging(e) ? middle(e, t) : new Vec3d(v.x * t, 0, v.z * t);
         Vec3d from = base.add(0, 1.1, 0);   // bir blokli zinadan chiqib ketadi
         if (flat.lengthSquared() > 1e-4) {
             BlockHitResult wall = ray(w, e, from, from.add(flat));
@@ -120,6 +121,63 @@ public final class TargetMotion {
             y = Math.max(y, floor.getPos().y + hop(e, t));
         }
         return new Vec3d(top.x, y, top.z);
+    }
+
+    /**
+     * Bir maromda u yoqdan-bu yoqqa yurayotganmi (A-D): {o'q x, o'q z, tezlik (ishorali), davr, oxirgi burilishdan beri};
+     * marom bo'lmasa null. Shunda o'q yetguncha qayerda burilishi ham hisoblanadi.
+     */
+    private static double[] rhythm(Entity e) {
+        Track t = tracks.get(e.getId());
+        if (t == null || t.size() < 40) return null;
+        int n = t.size() - 3;
+        double xx = 0, zz = 0, xz = 0;
+        for (int i = 0; i < n; i++) {
+            Vec3d d = t.back(i).subtract(t.back(i + 2));
+            xx += d.x * d.x;
+            zz += d.z * d.z;
+            xz += d.x * d.z;
+        }
+        double a = 0.5 * Math.atan2(2 * xz, xx - zz), ux = Math.cos(a), uz = Math.sin(a);
+        double main = xx * ux * ux + 2 * xz * ux * uz + zz * uz * uz;
+        if (main < 0.01 || xx + zz - main > main * 0.15) return null;   // bitta chiziqda emas
+        int[] turns = new int[5];
+        int count = 0, sign = 0, now = 0;
+        double sum = 0;
+        int moving = 0;
+        for (int i = 0; i < n && count < turns.length; i++) {
+            Vec3d d = t.back(i).subtract(t.back(i + 2));
+            double s = (d.x * ux + d.z * uz) / 2;
+            if (Math.abs(s) < 0.04) continue;
+            int k = s > 0 ? 1 : -1;
+            if (sign != 0 && k != sign) turns[count++] = i;
+            else if (sign == 0) now = k;
+            sign = k;
+            sum += Math.abs(s);
+            moving++;
+        }
+        if (count < 3) return null;
+        double period = (turns[count - 1] - turns[0]) / (double) (count - 1);
+        for (int i = 1; i < count; i++) if (Math.abs(turns[i] - turns[i - 1] - period) > Math.max(2, period * 0.2)) return null;
+        if (period < 5 || turns[0] > period * 1.2 + 2) return null;
+        return new double[] {ux, uz, now * sum / moving, period, turns[0]};
+    }
+
+    private static Vec3d swing(double[] b, double t) {
+        double left = Math.max(0, b[3] - b[4]), v = b[2], at = 0;
+        while (t > 0) {
+            double step = Math.min(t, left);
+            at += v * step;
+            t -= step;
+            left = b[3];
+            v = -v;
+        }
+        return new Vec3d(b[0] * at, 0, b[1] * at);
+    }
+
+    /** Hozir otsa bo'ladimi: nishon bir tekis yuryapti (yoki maromi ma'lum), endigina burilgan emas. */
+    public static boolean steady(Entity e) {
+        return rhythm(e) != null || velocity(e, 3).subtract(velocity(e, 9)).horizontalLength() < 0.07;
     }
 
     /** Oxirgi 30 tickda kamida ikki marta orqaga burilgan - chapga-o'ngga qochyapti, tezligiga ishonib bo'lmaydi. */

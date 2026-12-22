@@ -34,6 +34,7 @@ public final class TotemPops {
         Entity e = packet.getEntity(c.world);
         if (!(e instanceof PlayerEntity pl)) return;
         if (packet.getStatus() == TOTEM) {
+            if (pl == c.player) uz.autocpvp.AutoCpvpClient.CONTROLLER.onPop();
             int n = POPS.merge(pl.getUuid(), 1, Integer::sum);
             if (NametagsConfig.get().popChat && c.player != null && pl != c.player) {
                 c.player.sendMessage(Text.literal("§6" + pl.getName().getString() + Lang.t(" §7totem ishlatdi §f(") + n + ")"), false);

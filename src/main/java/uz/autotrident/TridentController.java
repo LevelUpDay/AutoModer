@@ -102,7 +102,7 @@ public class TridentController {
     }
 
     private static boolean othersBusy() {
-        return PlayerChaseClient.CONTROLLER.busy() || SpearLungerClient.CONTROLLER.targeting()
+        return uz.autopvp.PvpConfig.get().enabled || PlayerChaseClient.CONTROLLER.busy() || SpearLungerClient.CONTROLLER.targeting()
                 || AutoMaceClient.CONTROLLER.busy() || AutoClutchClient.CONTROLLER.busy();
     }
 

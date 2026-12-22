@@ -21,6 +21,7 @@ public class ItemPickerScreen extends Screen {
     private static final int CELL = 20;
 
     private final List<String> ids;
+    private final boolean blocks;
     private final Screen parent;
     private TextFieldWidget search;
     private boolean onlySelected = false;
@@ -29,9 +30,10 @@ public class ItemPickerScreen extends Screen {
     private List<Item> shown = new ArrayList<>();
     private int gridX, gridY, cols, rows;
 
-    public ItemPickerScreen(String title, List<String> ids, Screen parent) {
+    public ItemPickerScreen(String title, List<String> ids, boolean blocks, Screen parent) {
         super(Text.literal(title));
         this.ids = ids;
+        this.blocks = blocks;
         this.parent = parent;
     }
 
@@ -53,7 +55,7 @@ public class ItemPickerScreen extends Screen {
         String q = search == null ? "" : search.getText().toLowerCase(Locale.ROOT).trim();
         List<Item> l = new ArrayList<>();
         for (Item it : Registries.ITEM) {
-            if (it == Items.AIR) continue;
+            if (it == Items.AIR || blocks && !(it instanceof net.minecraft.item.BlockItem)) continue;
             String id = Registries.ITEM.getId(it).toString();
             if (onlySelected && !ids.contains(id)) continue;
             if (!q.isEmpty() && !id.contains(q) && !new ItemStack(it).getName().getString().toLowerCase(Locale.ROOT).contains(q)) {

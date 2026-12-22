@@ -43,6 +43,7 @@ public final class SmoothLook {
 
     /** Shu tickda (yaw, pitch) tomonga buriladi. maxTurn - bir tickda eng ko'pi (gradus). */
     public static void towards(ClientPlayerEntity p, float yaw, float pitch, float maxTurn) {
+        maxTurn = Math.min(maxTurn, limit);
         pitch = MathHelper.clamp(pitch, -90f, 90f);
         boolean fresh = idle > 1;
         float lastYaw = fresh ? 0 : stepYaw, lastPitch = fresh ? 0 : stepPitch;
@@ -71,8 +72,12 @@ public final class SmoothLook {
         idle = 0;
     }
 
+    /** Auto PvP yoqilganda hamma modul uchun umumiy chegara (gradus/tick). */
+    public static float limit = 180;
+
     /** Shu tick oxirida aynan (yaw, pitch) bo'ladi (maxTurn yetsa) - aniq vaqtda bosish kerak bo'lgan ishlar uchun. */
     public static void exact(ClientPlayerEntity p, float yaw, float pitch, float maxTurn) {
+        maxTurn = Math.min(maxTurn, limit);
         float dy = MathHelper.wrapDegrees(yaw - p.getYaw()), dp = MathHelper.clamp(pitch, -90f, 90f) - p.getPitch();
         float len = (float) Math.hypot(dy, dp), k = len > maxTurn ? maxTurn / len : 1;
         goalYaw = yaw;
@@ -92,11 +97,34 @@ public final class SmoothLook {
         return MathHelper.wrapDegrees(yaw - p.getYaw()) * userYaw + (pitch - p.getPitch()) * userPitch < 0;
     }
 
+    /** O'tgan tick oxirida (serverga ketgan) qarash. */
+    private static float sentYaw, sentPitch;
+
+    /** END_CLIENT_TICK: shu tickdagi qarash serverga ketdi. */
+    public static void sent(MinecraftClient c) {
+        if (c.player == null) return;
+        sentYaw = c.player.getYaw();
+        sentPitch = c.player.getPitch();
+    }
+
+    /**
+     * Yana (dy, dp) burilsa bir tickdagi jami burilish limit'dan oshib ketmasin (bir tickda ikki modul burishi mumkin):
+     * qancha qismi mumkinligi, 0..1.
+     */
+    public static float allowed(ClientPlayerEntity p, float dy, float dp) {
+        if (limit >= 180) return 1;
+        float a = MathHelper.wrapDegrees(p.getYaw() - sentYaw), b = p.getPitch() - sentPitch;
+        float max = Math.max(limit, (float) Math.hypot(a, b));
+        for (float k = 1; k > 0; k -= 0.05f) if (Math.hypot(a + dy * k, b + dp * k) <= max) return k;
+        return 0;
+    }
+
     private static void apply(ClientPlayerEntity p, float progress) {
         if (!active) return;
         float g = Rotations.gcd();
-        float dy = (int) ((stepYaw * progress - doneYaw) / g) * g;
-        float dp = (int) ((stepPitch * progress - donePitch) / g) * g;
+        float needYaw = stepYaw * progress - doneYaw, needPitch = stepPitch * progress - donePitch, k = allowed(p, needYaw, needPitch);
+        float dy = (int) (needYaw * k / g) * g;
+        float dp = (int) (needPitch * k / g) * g;
         if (dy == 0 && dp == 0) return;
         float before = p.getPitch();
         p.changeLookDirection(dy / 0.15, dp / 0.15);
