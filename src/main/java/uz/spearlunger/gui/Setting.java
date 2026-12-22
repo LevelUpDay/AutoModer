@@ -87,6 +87,7 @@ public abstract class Setting {
     /** Itemlar ro'yxati (ItemPickerScreen'da tanlanadi), id'lar: "minecraft:totem_of_undying". */
     public static final class Items extends Setting {
         final java.util.List<String> ids;
+        boolean blocks = false;
 
         Items(String name, String desc, java.util.List<String> ids) {
             super(name, desc);
@@ -112,6 +113,13 @@ public abstract class Setting {
 
     public static Preview preview(String name, String desc, int height, Painter painter) {
         return new Preview(name, desc, height, painter);
+    }
+
+    /** Faqat bloklar ko'rsatiladigan ro'yxat. */
+    public static Items blocks(String name, String desc, java.util.List<String> ids) {
+        Items i = new Items(name, desc, ids);
+        i.blocks = true;
+        return i;
     }
 
     public static Items items(String name, String desc, java.util.List<String> ids) {

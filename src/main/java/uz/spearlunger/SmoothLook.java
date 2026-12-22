@@ -43,6 +43,7 @@ public final class SmoothLook {
 
     /** Shu tickda (yaw, pitch) tomonga buriladi. maxTurn - bir tickda eng ko'pi (gradus). */
     public static void towards(ClientPlayerEntity p, float yaw, float pitch, float maxTurn) {
+        maxTurn = Math.min(maxTurn, limit);
         pitch = MathHelper.clamp(pitch, -90f, 90f);
         boolean fresh = idle > 1;
         float lastYaw = fresh ? 0 : stepYaw, lastPitch = fresh ? 0 : stepPitch;
@@ -71,8 +72,12 @@ public final class SmoothLook {
         idle = 0;
     }
 
+    /** Auto PvP yoqilganda hamma modul uchun umumiy chegara (gradus/tick). */
+    public static float limit = 180;
+
     /** Shu tick oxirida aynan (yaw, pitch) bo'ladi (maxTurn yetsa) - aniq vaqtda bosish kerak bo'lgan ishlar uchun. */
     public static void exact(ClientPlayerEntity p, float yaw, float pitch, float maxTurn) {
+        maxTurn = Math.min(maxTurn, limit);
         float dy = MathHelper.wrapDegrees(yaw - p.getYaw()), dp = MathHelper.clamp(pitch, -90f, 90f) - p.getPitch();
         float len = (float) Math.hypot(dy, dp), k = len > maxTurn ? maxTurn / len : 1;
         goalYaw = yaw;

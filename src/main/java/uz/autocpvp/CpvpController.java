@@ -93,7 +93,7 @@ public class CpvpController {
 
     /** O'yinchi (yoki boshqa modul) dushmanni urdi. */
     void onHit(PlayerEntity t) {
-        if (CpvpConfig.get().obsidian == 1) armed = ARMED;
+        if (CpvpConfig.get().obsidian == 1 || PvpConfig.get().enabled) armed = ARMED;
     }
 
     /** Player Chase nishonga yetib keldi. */
@@ -103,6 +103,44 @@ public class CpvpController {
 
     /** Totem ishladi (EntityStatus 35, o'zimiz). */
     public void onPop() { pops.addLast(ticks); }
+
+    // ------------------------------------------------------------ Auto PvP boshqaruvi
+    private long foughtAt = -10;
+
+    /** Bitta umumiy "qo'l": ikkala modul narsalarni bir-biriga xalaqit bermay oladi. */
+    public Grip grip() { return grip; }
+
+    /** Crystal jangining bitta ticki. true = shu tick band (slot va kamera bizniki). */
+    public boolean fight(MinecraftClient c, ClientPlayerEntity p, PlayerEntity t, CpvpConfig o) {
+        if (escape != Escape.NONE || p.isUsingItem() || p.isGliding()) return false;
+        stepping = false;   // tugmalarni Auto PvP har tick boshida qo'yib yuboradi
+        target = t;
+        foughtAt = ticks;
+        spots = crystalSpots(c.world, p, o);
+        if (!attack(c, p, o)) return false;
+        acting = 4;
+        return true;
+    }
+
+    /** Pearl bilan qochishni boshlaydi. false = pearl yoki xavfsiz joy yo'q. */
+    public boolean flee(MinecraftClient c, ClientPlayerEntity p, PlayerEntity t, CpvpConfig o) {
+        if (escape != Escape.NONE) return true;
+        if (!have(p, Items.ENDER_PEARL, o) || p.getItemCooldownManager().isCoolingDown(new ItemStack(Items.ENDER_PEARL))) return false;
+        target = t;
+        refuge = refuge(c, p, o);
+        if (refuge == null) return false;
+        set(Escape.PEARL);
+        pops.clear();
+        return true;
+    }
+
+    /** true = hali qochyapmiz. */
+    public boolean fleeing(MinecraftClient c, ClientPlayerEntity p, CpvpConfig o) {
+        if (escape != Escape.NONE) escape(c, p, o);
+        return escape != Escape.NONE;
+    }
+
+    public int recentPops() { return pops.size(); }
 
     // ------------------------------------------------------------ tick
     public void tick(MinecraftClient c) {
@@ -118,7 +156,7 @@ public class CpvpController {
             reset(c);
             return;
         }
-        stopStepping();
+        if (!PvpConfig.get().enabled) stopStepping();   // aks holda fight/fleeing o'zi to'xtatadi (shu tickdagi qadam yo'qolmasin)
         grip.tick();
         if (armed > 0) armed--;
         if (acting > 0) acting--;
@@ -127,6 +165,10 @@ public class CpvpController {
         hitCrystals.values().removeIf(t -> t <= ticks);
         while (!pops.isEmpty() && ticks - pops.peekFirst() > cfg.escapeWindow) pops.pollFirst();
 
+        if (PvpConfig.get().enabled) {   // Auto PvP o'zi chaqiradi (fight / flee)
+            if (ticks - foughtAt > 2) spots = List.of();
+            return;
+        }
         if (!cfg.enabled) {
             spots = List.of();
             target = null;
@@ -305,11 +347,11 @@ public class CpvpController {
     // ------------------------------------------------------------ joylarni baholash
     private Spot judge(ClientWorld w, ClientPlayerEntity p, CpvpConfig cfg, BlockPos ground, Vec3d boom) {
         if (target == null || Blast.upperBound(w, boom, target) < cfg.minDamage) return null;
-        float self = Blast.damage(w, boom, p);
+        float self = Blast.damage(w, boom, p, ground);
         // totem borligiga ishonmaymiz: o'zimizni o'ldiradigan portlash hech qachon kerak emas
         if (self > cfg.maxSelf || self >= p.getHealth() + p.getAbsorptionAmount() - 1) return null;
-        float enemy = Blast.damage(w, boom, target);
-        return enemy < cfg.minDamage || enemy <= self * 0.8f ? null : new Spot(ground, enemy, self);
+        float enemy = Blast.damage(w, boom, target, ground);
+        return enemy < cfg.minDamage || enemy <= self * (enemy < 4 ? 1.2f : 0.8f) ? null : new Spot(ground, enemy, self);
     }
 
     private static Vec3d boom(BlockPos ground) {

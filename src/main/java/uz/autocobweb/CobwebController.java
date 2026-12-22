@@ -80,6 +80,8 @@ public class CobwebController {
     private UUID firstTarget = null;
     private long firstAt = 0;
 
+    public boolean busy() { return phase != Phase.IDLE; }
+
     public void tick(MinecraftClient c) {
         ClientPlayerEntity p = c.player;
         ticks++;

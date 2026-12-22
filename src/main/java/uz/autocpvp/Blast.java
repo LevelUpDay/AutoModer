@@ -6,8 +6,12 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
 import net.minecraft.world.explosion.ExplosionImpl;
 import uz.spearlunger.Grip;
 
@@ -21,6 +25,32 @@ final class Blast {
         double dist = Math.sqrt(e.squaredDistanceTo(boom)) / 12.0;
         if (dist > 1.0) return 0;
         return reduce(w, e, raw((1.0 - dist) * ExplosionImpl.calculateReceivedDamage(boom, e)));
+    }
+
+    /** block hali qo'yilmagan: qo'yilgach u to'sadigan nurlar ham hisobga olinadi. */
+    static float damage(ClientWorld w, Vec3d boom, LivingEntity e, BlockPos block) {
+        if (!w.getBlockState(block).isReplaceable()) return damage(w, boom, e);
+        double dist = Math.sqrt(e.squaredDistanceTo(boom)) / 12.0;
+        return dist > 1.0 ? 0 : reduce(w, e, raw((1.0 - dist) * exposure(w, boom, e, new Box(block))));
+    }
+
+    /** Vanilla ExplosionImpl.calculateReceivedDamage, lekin extra quti ham devor deb qaraladi. */
+    private static double exposure(ClientWorld w, Vec3d boom, LivingEntity e, Box extra) {
+        Box b = e.getBoundingBox();
+        double dx = 1 / (b.getLengthX() * 2 + 1), dy = 1 / (b.getLengthY() * 2 + 1), dz = 1 / (b.getLengthZ() * 2 + 1);
+        double ox = (1 - Math.floor(1 / dx) * dx) / 2, oz = (1 - Math.floor(1 / dz) * dz) / 2;
+        int open = 0, all = 0;
+        for (double x = 0; x <= 1; x += dx) {
+            for (double y = 0; y <= 1; y += dy) {
+                for (double z = 0; z <= 1; z += dz) {
+                    Vec3d from = new Vec3d(MathHelper.lerp(x, b.minX, b.maxX) + ox, MathHelper.lerp(y, b.minY, b.maxY), MathHelper.lerp(z, b.minZ, b.maxZ) + oz);
+                    all++;
+                    if (extra.raycast(from, boom).isEmpty() && w.raycast(new RaycastContext(from, boom, RaycastContext.ShapeType.COLLIDER,
+                            RaycastContext.FluidHandling.NONE, e)).getType() == HitResult.Type.MISS) open++;
+                }
+            }
+        }
+        return all == 0 ? 0 : (double) open / all;
     }
 
     /** To'siqsiz hisob (tez) - eng ko'pi shuncha bo'lishi mumkin. */

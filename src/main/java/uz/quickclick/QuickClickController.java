@@ -62,7 +62,7 @@ public class QuickClickController {
         QuickClickConfig cfg = QuickClickConfig.get();
         ClientPlayerEntity p = c.player;
         if (!cfg.enabled || p == null || c.currentScreen != null || p.isSpectator() || p.hasVehicle() || p.isUsingItem()
-                || PlayerChaseClient.CONTROLLER.busy() || SpearLungerClient.CONTROLLER.targeting()) return false;
+                || uz.autopvp.PvpConfig.get().enabled || PlayerChaseClient.CONTROLLER.busy() || SpearLungerClient.CONTROLLER.targeting()) return false;
         Bind b = null;
         for (Bind x : Bind.ALL) {   // GLIDING jadval tartibidan qat'i nazar ustun
             if (x.right() == right && cfg.has(x) && x.held().matches(p) && (b == null || x.held() == Bind.Held.GLIDING)) b = x;

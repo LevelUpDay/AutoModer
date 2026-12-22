@@ -21,7 +21,7 @@ public class CpvpConfig {
     public int count = 3;
 
     // ---- zarar chegaralari (yarim yurak)
-    public int minDamage = 6;
+    public int minDamage = 2;
     public int maxSelf = 10;
     public boolean ignoreFriends = true;
 
@@ -74,8 +74,10 @@ public class CpvpConfig {
                     instance.enabled = false;   // endi o'zi hujum ham qiladi - birinchi marta o'yinchi o'zi yoqsin
                     instance.maxSelf = 10;
                 }
+                // 6 to'liq Protection IV netherite'dagi dushman uchun juda baland edi: crystal deyarli qo'yilmasdi
+                if (instance.version < 2 && instance.minDamage == 6) instance.minDamage = 2;
             }
-            instance.version = 1;
+            instance.version = 2;
             save();
         } catch (Exception e) {
             e.printStackTrace();

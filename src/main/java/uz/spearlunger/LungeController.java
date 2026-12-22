@@ -46,6 +46,7 @@ public class LungeController {
     private int nextExtraDelay = 0;
     private int lunges = 0;
     private boolean toggled = false;
+    private boolean engaged = false;
     private boolean rWasDown = false;
     /** "Bitta bosish": hali qilinmagan lunge'lar va oxirgisidan keyin nayza qo'lda turadigan tick. */
     private int pending = 0, linger = 0;
@@ -97,7 +98,7 @@ public class LungeController {
             Config.save();
             player.sendMessage(Text.literal(Config.get().enabled ? "§aSpear Lunger: ON" : "§cSpear Lunger: OFF"), true);
         }
-        if (!Config.get().enabled) {
+        if (!Config.get().enabled && !engaged) {
             // Quick Click'dagi "lunge" modul o'chiq bo'lsa ham bitta lunge so'rashi mumkin
             presses = 0;
             xPressed = false;
@@ -166,6 +167,25 @@ public class LungeController {
     public void once() {
         if (mode != Mode.TARGET) pending = Math.min(3, pending + 1);
     }
+
+    /** Auto PvP: shu nishonga lunge / wind charge + mace bilan boradi (modul o'chiq bo'lsa ham). */
+    public void engage(ClientPlayerEntity p, LivingEntity t) {
+        if (mode == Mode.TARGET) return;
+        toggled = false;
+        pending = linger = lunges = sinceReady = 0;
+        lastWarn = null;
+        mode = Mode.TARGET;
+        engaged = true;
+        chase.start(p, t);
+    }
+
+    /** Auto PvP o'chirildi - topshirilgan ish to'xtaydi. */
+    public void dismiss(MinecraftClient c, ClientPlayerEntity p) {
+        if (engaged) stop(c, p, null);
+    }
+
+    /** Hech narsa qilmayapti va slotlar joyiga qaytgan. */
+    public boolean idle() { return mode == Mode.NONE && !grip.active(); }
 
     public boolean targeting() {
         return mode == Mode.TARGET;
@@ -442,7 +462,8 @@ public class LungeController {
             eating = false;
         }
         chase.releaseKeys(client);
-        if (msg != null) say(player, msg);
+        if (msg != null && !engaged) say(player, msg);
+        engaged = false;
         mode = Mode.NONE;
         toggled = false;
         pending = linger = 0;
@@ -552,7 +573,7 @@ public class LungeController {
     }
 
     /** Grip uchun: yaroqli Lunge nayza darajasi (0 = mos emas). */
-    static int lungeScore(ItemStack s) {
+    public static int lungeScore(ItemStack s) {
         return s.contains(DataComponentTypes.PIERCING_WEAPON) && !lowDurability(s) ? enchantLevel(s, "lunge") : 0;
     }
 

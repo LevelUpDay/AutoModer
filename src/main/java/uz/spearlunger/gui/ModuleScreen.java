@@ -227,7 +227,7 @@ public class ModuleScreen extends Screen {
                 if (button == 1) KeyCombo.bind(k.kb, List.of());
                 else capture.start(k.kb);
             } else if (s instanceof Setting.Items it) {
-                client.setScreen(new ItemPickerScreen(Lang.t(it.name), it.ids, this));
+                client.setScreen(new ItemPickerScreen(Lang.t(it.name), it.ids, it.blocks, this));
             } else if (s instanceof Setting.Action a) {
                 a.run.run();
             } else {

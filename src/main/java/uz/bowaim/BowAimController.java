@@ -135,7 +135,7 @@ public class BowAimController {
 
     /** Rail/minecart ishlari yoki boshqa modul kamerani boshqaryapti - aralashmaymiz. */
     private static boolean othersBusy(MinecraftClient c) {
-        if (AutoTntClient.CONTROLLER.busy() || PlayerChaseClient.CONTROLLER.busy() || AutoTridentClient.CONTROLLER.busy() || uz.autocpvp.AutoCpvpClient.CONTROLLER.busy() || uz.spearlunger.SpearLungerClient.CONTROLLER.targeting()) return true;
+        if (uz.autopvp.PvpConfig.get().enabled || AutoTntClient.CONTROLLER.busy() || PlayerChaseClient.CONTROLLER.busy() || AutoTridentClient.CONTROLLER.busy() || uz.autocpvp.AutoCpvpClient.CONTROLLER.busy() || uz.spearlunger.SpearLungerClient.CONTROLLER.targeting()) return true;
         HitResult h = c.crosshairTarget;
         if (h instanceof EntityHitResult e) return e.getEntity() instanceof AbstractMinecartEntity;
         return h instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK
@@ -204,6 +204,13 @@ public class BowAimController {
     /** Auto Trident uchun: hozir otilsa nishonga tegadigan {yaw, pitch} yoki null. */
     public float[] tridentAim(MinecraftClient c, ClientPlayerEntity p, LivingEntity e) {
         return solve(c, p, e, p.getEyePos(), new Ballistics(2.5, 0.05, 0.99), BowAimConfig.get());
+    }
+
+    /** Auto PvP uchun: to'liq tortilgan kamon / arbalet / qor to'pi bilan {yaw, pitch} yoki null. */
+    public float[] shotAim(MinecraftClient c, ClientPlayerEntity p, LivingEntity e, net.minecraft.item.ItemStack s) {
+        Ballistics b = s.isOf(Items.BOW) ? new Ballistics(3.0, 0.05, 0.99) : s.isOf(Items.CROSSBOW) ? new Ballistics(3.15, 0.05, 0.99)
+                : s.isOf(Items.TRIDENT) ? new Ballistics(2.5, 0.05, 0.99) : new Ballistics(1.5, 0.03, 0.99);
+        return solve(c, p, e, p.getEyePos(), b, BowAimConfig.get());
     }
 
     /** {yaw, pitch}: nishon o'q yetib borguncha qayerda bo'lishini bir necha marta aniqlashtiradi. */
