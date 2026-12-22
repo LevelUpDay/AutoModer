@@ -35,7 +35,6 @@ public class TridentConfig {
     public boolean fromInventory = true;
     public boolean players = true;
     public boolean mobs = false;
-    public boolean ignoreFriends = true;
     public boolean messages = true;
     public boolean hud = true;
 

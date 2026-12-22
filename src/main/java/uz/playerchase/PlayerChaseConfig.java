@@ -15,7 +15,6 @@ public class PlayerChaseConfig {
     public int range = 80;
     /** 0 = eng yaqin, 1 = pritselga eng yaqin. */
     public int targetSelect = 0;
-    public boolean ignoreFriends = true;
 
     public boolean useElytra = true;
     /** Nishondan shuncha baland uchadi, keyin elytra'ni yechib mace bilan tushadi. */
@@ -58,11 +57,9 @@ public class PlayerChaseConfig {
                 if (c != null) instance = c;
                 if (instance.version < 2) {   // eski sozlamalar boshqa uchish mantig'iga moslangan edi
                     int range = instance.range, select = instance.targetSelect;
-                    boolean friends = instance.ignoreFriends;
                     instance = new PlayerChaseConfig();
                     instance.range = range;
                     instance.targetSelect = select;
-                    instance.ignoreFriends = friends;
                 }
             }
             instance.version = 2;

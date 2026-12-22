@@ -1,5 +1,6 @@
 package uz.automace;
 
+import uz.friends.Friends;
 import uz.spearlunger.Lang;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -24,7 +25,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import uz.autoclutch.AutoClutchClient;
-import uz.autotnt.AutoTntConfig;
 import uz.spearlunger.Config;
 import uz.playerchase.PlayerChaseClient;
 import uz.spearlunger.InvHelper;
@@ -85,7 +85,7 @@ public class MaceController {
         LivingEntity t = armedTarget;
         int slot = mace(p, t, cfg);
         boolean passed = p.getY() < t.getY() - 1.5;
-        if (--armedTicks < 0 || p.isOnGround() || p.isTouchingWater() || !t.isAlive() || t.isRemoved() || slot < 0 || passed) {
+        if (--armedTicks < 0 || p.isOnGround() || p.isTouchingWater() || Friends.is(t) || !t.isAlive() || t.isRemoved() || slot < 0 || passed) {
             armedTarget = null;
             if (heldSlot >= 0 && p.getInventory().getSelectedSlot() == heldSlot && heldSlot != original) {
                 returnSlot = original;
@@ -182,7 +182,7 @@ public class MaceController {
     }
 
     private void combo(MinecraftClient c, ClientPlayerEntity p, MaceConfig cfg) {
-        if (!falling(p) || !target.isAlive() || target.isRemoved()) {
+        if (!falling(p) || Friends.is(target) || !target.isAlive() || target.isRemoved()) {
             finish(c, p, cfg);
             return;
         }
@@ -425,7 +425,7 @@ public class MaceController {
         if (e == p || !e.isAlive() || e.isRemoved()) return false;
         if (e instanceof PlayerEntity pl) {
             if (!cfg.players || pl.isSpectator() || pl.isCreative()) return false;
-            return !(cfg.ignoreFriends && isFriend(pl));
+            return !Friends.is(pl);
         }
         return cfg.mobs && e instanceof Monster;
     }
@@ -507,12 +507,6 @@ public class MaceController {
         var b = t.getBoundingBox();
         return new Vec3d(MathHelper.clamp(from.x, b.minX, b.maxX), MathHelper.clamp(from.y, b.minY, b.maxY),
                 MathHelper.clamp(from.z, b.minZ, b.maxZ));
-    }
-
-    private static boolean isFriend(PlayerEntity t) {
-        String name = t.getName().getString();
-        for (String f : AutoTntConfig.get().friends) if (f.equalsIgnoreCase(name)) return true;
-        return false;
     }
 
     public String hudLine(MinecraftClient c) {

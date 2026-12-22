@@ -1,5 +1,6 @@
 package uz.spearlunger;
 
+import uz.friends.Friends;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.component.DataComponentTypes;
@@ -19,7 +20,6 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.Vec3d;
-import uz.autotnt.AutoTntConfig;
 import uz.spearlunger.gui.ClickGuiScreen;
 
 import java.util.List;
@@ -512,18 +512,11 @@ public class LungeController {
         player.sendMessage(Text.literal(msg), false);
     }
 
-    private static boolean isFriend(LivingEntity e) {
-        if (!(e instanceof PlayerEntity)) return false;
-        String name = e.getName().getString();
-        for (String f : AutoTntConfig.get().friends) if (f.equalsIgnoreCase(name)) return true;
-        return false;
-    }
-
     private LivingEntity findTarget(MinecraftClient client, ClientPlayerEntity player) {
         Config c = Config.get();
         var box = player.getBoundingBox().expand(c.rangeHorizontal, c.rangeVertical, c.rangeHorizontal);
         List<LivingEntity> list = client.world.getEntitiesByClass(LivingEntity.class, box, e -> e != player
-                && e.isAlive() && !e.isSpectator() && !isFriend(e)
+                && e.isAlive() && !e.isSpectator() && !Friends.is(e)
                 && (e instanceof PlayerEntity || (c.targetMobs && e instanceof Monster)));
         Vec3d eye = player.getEyePos();
         Vec3d look = player.getRotationVec(1.0f);

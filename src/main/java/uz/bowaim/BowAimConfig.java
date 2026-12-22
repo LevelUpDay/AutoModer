@@ -40,7 +40,6 @@ public class BowAimConfig {
 
     public boolean players = true;
     public boolean mobs = false;
-    public boolean ignoreFriends = true;
     public boolean hud = true;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();

@@ -1,5 +1,6 @@
 package uz.bowaim;
 
+import uz.friends.Friends;
 import uz.spearlunger.Lang;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -24,7 +25,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import uz.autotnt.AutoTntClient;
 import uz.autotrident.AutoTridentClient;
-import uz.autotnt.AutoTntConfig;
 import uz.playerchase.PlayerChaseClient;
 import uz.spearlunger.SmoothLook;
 import uz.spearlunger.TargetMotion;
@@ -167,7 +167,7 @@ public class BowAimController {
         if (!e.isAlive() || e.isRemoved() || e.distanceTo(p) > cfg.range) return false;
         if (e instanceof PlayerEntity pl) {
             if (!cfg.players || pl.isSpectator() || pl.isCreative()) return false;
-            if (cfg.ignoreFriends && isFriend(pl)) return false;
+            if (Friends.is(pl)) return false;
         } else if (!(cfg.mobs && e instanceof Monster)) {
             return false;
         }
@@ -282,12 +282,6 @@ public class BowAimController {
     }
 
     // ------------------------------------------------------------ yordamchilar
-    private static boolean isFriend(PlayerEntity t) {
-        String name = t.getName().getString();
-        for (String f : AutoTntConfig.get().friends) if (f.equalsIgnoreCase(name)) return true;
-        return false;
-    }
-
     public String hudLine(MinecraftClient c) {
         BowAimConfig cfg = BowAimConfig.get();
         if (c.player == null || !cfg.enabled || !cfg.hud || target == null) return null;

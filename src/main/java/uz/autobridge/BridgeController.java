@@ -1,5 +1,6 @@
 package uz.autobridge;
 
+import uz.friends.Friends;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockWithEntity;
 import net.minecraft.block.FallingBlock;
@@ -18,7 +19,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.EmptyBlockView;
 import net.minecraft.world.RaycastContext;
-import uz.autotnt.AutoTntConfig;
 import uz.spearlunger.Grip;
 import uz.spearlunger.InvHelper;
 import uz.spearlunger.Lang;
@@ -447,8 +447,7 @@ public class BridgeController {
     private static boolean enemyNearby(ClientWorld w, ClientPlayerEntity p, BridgeConfig cfg) {
         for (PlayerEntity t : w.getPlayers()) {
             if (t == p || t.isSpectator() || t.isCreative() || t.distanceTo(p) > cfg.enemyRange) continue;
-            String name = t.getName().getString();
-            if (AutoTntConfig.get().friends.stream().noneMatch(f -> f.equalsIgnoreCase(name))) return true;
+            if (!Friends.is(t)) return true;
         }
         return false;
     }

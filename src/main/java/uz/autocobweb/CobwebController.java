@@ -1,5 +1,6 @@
 package uz.autocobweb;
 
+import uz.friends.Friends;
 import uz.spearlunger.Lang;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -22,7 +23,6 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
-import uz.autotnt.AutoTntConfig;
 import uz.spearlunger.InvHelper;
 import uz.spearlunger.Rotations;
 import uz.spearlunger.TargetMotion;
@@ -488,16 +488,10 @@ public class CobwebController {
             if (e == self || !e.isAlive() || e.distanceTo(self) > range || hired != null && !e.getUuid().equals(hired)) return false;
             if (e.isTouchingWater()) return false;   // suvda cobweb ishlamaydi
             if (e instanceof PlayerEntity pl) {
-                return !pl.isSpectator() && !pl.isCreative() && !(cfg.ignoreFriends && isFriend(pl));
+                return !pl.isSpectator() && !pl.isCreative() && !Friends.is(pl);
             }
             return cfg.targetMobs && e instanceof Monster;
         });
-    }
-
-    private static boolean isFriend(PlayerEntity t) {
-        String name = t.getName().getString();
-        for (String f : AutoTntConfig.get().friends) if (f.equalsIgnoreCase(name)) return true;
-        return false;
     }
 
     private static BlockPos feetOf(LivingEntity e) {

@@ -1,5 +1,6 @@
 package uz.autotrident;
 
+import uz.friends.Friends;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
@@ -16,7 +17,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import uz.autoclutch.AutoClutchClient;
 import uz.automace.AutoMaceClient;
-import uz.autotnt.AutoTntConfig;
 import uz.bowaim.BowAimClient;
 import uz.playerchase.PlayerChaseClient;
 import uz.spearlunger.Grip;
@@ -165,7 +165,7 @@ public class TridentController {
 
     private void charge(MinecraftClient c, ClientPlayerEntity p, TridentConfig cfg) {
         status = target == null ? Lang.t("riptide") : Lang.t("riptide: ") + target.getName().getString();
-        if (target != null && (!target.isAlive() || target.isRemoved())) target = null;
+        if (target != null && (Friends.is(target) || !target.isAlive() || target.isRemoved())) target = null;
         if (ticks > 80) {
             fail(c, p, Lang.t("uchib bo'lmadi"));
             return;
@@ -195,7 +195,7 @@ public class TridentController {
         // (to'g'ridan zarbada trident qo'lda qoladi: slot almashsa zarba kuchi kamayib ketardi)
         boolean free = slam && grip.release(c, p);
         LivingEntity t = target;
-        if (t == null || !t.isAlive() || ticks > 160 || ticks > 5 && p.isOnGround() || ticks > 25 && p.isTouchingWater()
+        if (t == null || Friends.is(t) || !t.isAlive() || ticks > 160 || ticks > 5 && p.isOnGround() || ticks > 25 && p.isTouchingWater()
                 || !slam && ticks > 20) {
             Steer.press(c, null, false, false, false);
             finish(c);
@@ -382,8 +382,7 @@ public class TridentController {
         if (e == p || !e.isAlive() || e.isRemoved()) return false;
         if (!(e instanceof PlayerEntity pl)) return cfg.mobs && e instanceof Monster;
         if (!cfg.players || pl.isSpectator() || pl.isCreative()) return false;
-        String name = pl.getName().getString();
-        return !cfg.ignoreFriends || AutoTntConfig.get().friends.stream().noneMatch(f -> f.equalsIgnoreCase(name));
+        return !Friends.is(pl);
     }
 
     private static boolean visible(ClientWorld w, ClientPlayerEntity p, LivingEntity e) {

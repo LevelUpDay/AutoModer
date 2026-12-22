@@ -1,5 +1,6 @@
 package uz.autopvp;
 
+import uz.friends.Friends;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -46,7 +47,6 @@ import uz.autocpvp.AutoCpvpClient;
 import uz.autocpvp.CpvpConfig;
 import uz.autocpvp.CpvpController;
 import uz.automace.AutoMaceClient;
-import uz.autotnt.AutoTntConfig;
 import uz.autototem.TotemConfig;
 import uz.autotrident.AutoTridentClient;
 import uz.bowaim.BowAimClient;
@@ -468,7 +468,6 @@ public class PvpController {
         o.obsidian = !cfg.obsidian ? 0 : always ? 2 : 1;
         o.maxSelf = cfg.maxSelf;
         o.minDamage = 1;   // foydasi o'zimizga zarardan ko'p bo'lsa bas (kuchli zirhda qilich ham ~1 beradi)
-        o.ignoreFriends = cfg.ignoreFriends;
         o.turnSpeed = cfg.turnSpeed;
         o.fromInventory = cfg.inventory;
         o.holdTicks = base.holdTicks;
@@ -892,8 +891,7 @@ public class PvpController {
         if (!cfg.players || pl.isSpectator() || pl.isCreative()) return false;
         if (cfg.ignoreNpc && c.getNetworkHandler() != null && c.getNetworkHandler().getPlayerListEntry(pl.getUuid()) == null) return false;
         if (cfg.ignoreTeam && p.isTeammate(pl)) return false;
-        String name = pl.getName().getString();
-        return !cfg.ignoreFriends || AutoTntConfig.get().friends.stream().noneMatch(f -> f.equalsIgnoreCase(name));
+        return !Friends.is(pl);
     }
 
     // ------------------------------------------------------------ o'yinchining o'zi yursa - aralashmaymiz

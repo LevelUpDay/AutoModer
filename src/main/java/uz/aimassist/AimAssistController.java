@@ -1,5 +1,6 @@
 package uz.aimassist;
 
+import uz.friends.Friends;
 import uz.spearlunger.Lang;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -22,7 +23,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import uz.autoclutch.AutoClutchClient;
 import uz.automace.AutoMaceClient;
-import uz.autotnt.AutoTntConfig;
 import uz.spearlunger.InvHelper;
 import uz.playerchase.PlayerChaseClient;
 import uz.spearlunger.Rotations;
@@ -453,7 +453,7 @@ public class AimAssistController {
         if (e == p || !e.isAlive() || e.isRemoved() || e.isSpectator() || e.isInvisible()) return false;
         if (e instanceof PlayerEntity pl) {
             if (!cfg.players || pl.isCreative()) return false;
-            if (cfg.ignoreFriends && isFriend(pl)) return false;
+            if (Friends.is(pl)) return false;
         } else if (!(cfg.mobs && e instanceof Monster)) {
             return false;
         }
@@ -481,12 +481,6 @@ public class AimAssistController {
         HitResult block = c.world.raycast(new RaycastContext(eye, hit.get(), RaycastContext.ShapeType.OUTLINE,
                 RaycastContext.FluidHandling.NONE, p));
         return block.getType() == HitResult.Type.MISS;
-    }
-
-    private static boolean isFriend(PlayerEntity t) {
-        String name = t.getName().getString();
-        for (String f : AutoTntConfig.get().friends) if (f.equalsIgnoreCase(name)) return true;
-        return false;
     }
 
     private static Vec3d closest(Box b, Vec3d from) {

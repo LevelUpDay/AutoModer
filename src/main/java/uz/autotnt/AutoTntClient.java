@@ -1,5 +1,7 @@
 package uz.autotnt;
 
+import uz.friends.FriendsConfig;
+import uz.friends.Friends;
 import uz.spearlunger.Lang;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.api.ClientModInitializer;
@@ -25,6 +27,7 @@ public class AutoTntClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         AutoTntConfig.load();
+        FriendsConfig.load(AutoTntConfig.get().friends);
         KeyBinding.Category cat = KeyBinding.Category.create(Identifier.of("autotnt", "main"));
         keySettings = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.autotnt.settings", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_P, cat));
@@ -46,9 +49,7 @@ public class AutoTntClient implements ClientModInitializer {
                                 .then(ClientCommandManager.argument("name", StringArgumentType.word())
                                         .executes(ctx -> {
                                             String n = StringArgumentType.getString(ctx, "name");
-                                            AutoTntConfig cfg = AutoTntConfig.get();
-                                            if (cfg.friends.stream().noneMatch(f -> f.equalsIgnoreCase(n))) cfg.friends.add(n);
-                                            AutoTntConfig.save();
+                                            Friends.add(n);
                                             ctx.getSource().sendFeedback(Text.literal(Lang.t("§aDo'st qo'shildi: ") + n));
                                             return 1;
                                         })))
@@ -56,17 +57,14 @@ public class AutoTntClient implements ClientModInitializer {
                                 .then(ClientCommandManager.argument("name", StringArgumentType.word())
                                         .executes(ctx -> {
                                             String n = StringArgumentType.getString(ctx, "name");
-                                            AutoTntConfig cfg = AutoTntConfig.get();
-                                            cfg.friends.removeIf(f -> f.equalsIgnoreCase(n));
-                                            AutoTntConfig.save();
+                                            Friends.remove(n);
                                             ctx.getSource().sendFeedback(Text.literal(Lang.t("§eDo'st o'chirildi: ") + n));
                                             return 1;
                                         })))
                         .then(ClientCommandManager.literal("list")
                                 .executes(ctx -> {
-                                    AutoTntConfig cfg = AutoTntConfig.get();
                                     ctx.getSource().sendFeedback(Text.literal(Lang.t("§7Do'stlar: ")
-                                            + (cfg.friends.isEmpty() ? Lang.t("(yo'q)") : String.join(", ", cfg.friends))));
+                                            + (FriendsConfig.get().names.isEmpty() ? Lang.t("(yo'q)") : String.join(", ", FriendsConfig.get().names))));
                                     return 1;
                                 }))));
     }

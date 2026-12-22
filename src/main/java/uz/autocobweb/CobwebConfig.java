@@ -46,8 +46,6 @@ public class CobwebConfig {
     public boolean fromInventory = true;
     /** O'yinchilardan tashqari dushman moblarga ham. */
     public boolean targetMobs = false;
-    /** /tntfriend ro'yxatidagilarga qo'ymaydi. */
-    public boolean ignoreFriends = true;
     public boolean messages = false;
     public boolean hud = true;
     /** Eski fayldagi sozlamalarni bir marta yangilash uchun. */

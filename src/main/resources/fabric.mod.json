@@ -34,6 +34,7 @@
       "uz.autorefill.AutoRefillClient",
       "uz.autodrop.AutoDropClient",
       "uz.zoom.ZoomClient",
+      "uz.friends.FriendsClient",
       "uz.armorhud.ArmorHudClient",
       "uz.waypoints.WaypointsClient",
       "uz.playerchase.PlayerChaseClient",

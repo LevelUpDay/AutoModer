@@ -40,7 +40,6 @@ public class AimAssistConfig {
     // ---- kimga
     public boolean players = true;
     public boolean mobs = false;
-    public boolean ignoreFriends = true;
     public boolean visibleOnly = true;
 
     // ---- odamga o'xshash
@@ -75,7 +74,6 @@ public class AimAssistConfig {
                     n.enabled = instance.enabled;
                     n.players = instance.players;
                     n.mobs = instance.mobs;
-                    n.ignoreFriends = instance.ignoreFriends;
                     n.hud = instance.hud;
                     instance = n;
                 }

@@ -1,5 +1,6 @@
 package uz.autodrop;
 
+import uz.friends.Friends;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.component.DataComponentTypes;
@@ -88,7 +89,7 @@ public class DropController {
                 || PvpConfig.get().enabled || LibrarianConfig.get().enabled || AutoOrderClient.CONTROLLER.busy()
                 || AutoBridgeClient.CONTROLLER.busy() || PlayerChaseClient.CONTROLLER.busy()) return true;
         if (cfg.calm) for (PlayerEntity e : c.world.getPlayers()) {
-            if (e != p && e.isAlive() && !e.isSpectator() && !p.isTeammate(e) && e.distanceTo(p) < 12) return true;
+            if (e != p && e.isAlive() && !e.isSpectator() && !p.isTeammate(e) && !Friends.is(e) && e.distanceTo(p) < 12) return true;
         }
         return false;
     }

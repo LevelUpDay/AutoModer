@@ -1,5 +1,6 @@
 package uz.spearlunger;
 
+import uz.friends.Friends;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.LivingEntity;
@@ -68,7 +69,7 @@ final class LungeTarget {
     String tick(MinecraftClient c, ClientPlayerEntity p) {
         Config cfg = Config.get();
         phaseTicks++;
-        if (target == null || !target.isAlive() || target.isRemoved()) return Lang.t("§eX: nishon yo'qoldi.");
+        if (target == null || Friends.is(target) || !target.isAlive() || target.isRemoved()) return Lang.t("§eX: nishon yo'qoldi.");
         if (++running > cfg.targetTimeoutTicks) return Lang.t("§eX: vaqt tugadi.");
         return switch (phase) {
             case PREPARE -> prepare(c, p, cfg);

@@ -75,7 +75,6 @@ public class PvpConfig {
     // ---- nishon
     public boolean players = true;
     public boolean mobs = false;
-    public boolean ignoreFriends = true;
     /** O'z jamoamizdagilar (BedWars va h.k.). */
     public boolean ignoreTeam = true;
     /** Ro'yxatda (Tab) yo'q "o'yinchilar" - do'kondor NPC'lar. */
