@@ -18,7 +18,8 @@
     "WeatherMixin",
     "ParticleManagerMixin",
     "PacketGateMixin",
-    "SelectedSlotSyncMixin"
+    "SelectedSlotSyncMixin",
+    "VaultSharedDataAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

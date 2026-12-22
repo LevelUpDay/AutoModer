@@ -31,6 +31,8 @@
   "key.anchorguard.toggle": "Anchor Guard on/off",
   "key.category.cheststealer.main": "Chest Stealer",
   "key.cheststealer.toggle": "Chest Stealer on/off",
+  "key.category.autovault.main": "Auto Vault",
+  "key.autovault.toggle": "Auto Vault on/off",
   "key.category.nametags.main": "Nametags+",
   "key.nametags.toggle": "Nametags+ on/off",
   "key.category.fallcombo.main": "Fall Combo",
