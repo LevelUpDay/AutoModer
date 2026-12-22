@@ -15,8 +15,8 @@ public class MaceConfig {
     public int prefer = 0;
     /** Urgandan keyin: 0 = mace'da qoladi, 1 = eski slotga qaytadi. */
     public int after = 1;
-    /** Eski slotga qaytishdan oldin kutish (tick, 0 = shu tickda). */
-    public int returnDelay = 0;
+    /** Eski slotga qaytishdan oldin kutish (tick). */
+    public int returnDelay = 3;
     /** Shu tushishdan (blok) keyin uradi. */
     public int minFall = 2;
     /** Urish masofasi (0.1 blok). */
@@ -30,8 +30,18 @@ public class MaceConfig {
     public boolean players = true;
     public boolean mobs = false;
     public boolean ignoreFriends = true;
-    /** Nishon qalqon ushlasa avval bolta bilan o'chiradi (keyingi tickda mace). */
+    /** Kombo, 1-zarba: baland tushayotganda spear zaryadi (o'ng tugma) - tushish tezligi zararni oshiradi. */
+    public boolean useSpear = true;
+    /** Kombo, 2-zarba: mace'dan oldin qilich (nishon qalqon ushlamagan va mace'ga vaqt yetsa). */
+    public boolean useSword = true;
+    /** Nishon qalqon ushlasa qilich o'rniga bolta bilan o'chiradi, keyin mace. */
     public boolean axeShield = true;
+    /** Bolta hotbar'da bo'lmasa (faqat qalqonga qarshi) inventardan oladi va keyin joyiga qaytaradi. */
+    public boolean axeFromInventory = true;
+    /** Ostingizdagi nishon gorizontal shundan yaqin bo'lsa kombo boshlanadi (0.1 blok). */
+    public int rangeTenths = 40;
+    /** Eski fayldagi sozlamalarni bir marta yangilash uchun. */
+    public int version = 0;
     public boolean messages = false;
     public boolean hud = true;
 
@@ -50,6 +60,10 @@ public class MaceConfig {
             if (Files.exists(p)) {
                 MaceConfig c = GSON.fromJson(Files.readString(p), MaceConfig.class);
                 if (c != null) instance = c;
+            }
+            if (instance.version < 1) {
+                instance.version = 1;
+                if (instance.returnDelay == 0) instance.returnDelay = 3;
             }
             save();
         } catch (Exception e) {

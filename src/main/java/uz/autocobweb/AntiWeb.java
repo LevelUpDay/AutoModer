@@ -1,16 +1,12 @@
 package uz.autocobweb;
 
-import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.fluid.Fluids;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
@@ -24,6 +20,7 @@ import uz.spearlunger.Config;
 import uz.spearlunger.InvHelper;
 import uz.spearlunger.PearlHelper;
 import uz.spearlunger.Rotations;
+import uz.spearlunger.UseHelper;
 
 import java.util.Random;
 
@@ -119,10 +116,10 @@ class AntiWeb {
             fail(cfg);
             return;
         }
-        if (ticks >= wait && look(c.world, p, RaycastContext.FluidHandling.NONE) instanceof BlockHitResult hit
+        if (ticks >= wait && UseHelper.look(c.world, p, RaycastContext.FluidHandling.NONE) instanceof BlockHitResult hit
                 && isWeb(c.world, hit.getBlockPos()) && hit.getSide() == Direction.UP) {
             water = hit.getBlockPos().up();
-            click(c, p, hit);
+            UseHelper.click(c, p, hit);
             say(p, "§bAnti-web: suv");
             enter(Phase.PICKUP, 0);
             return;
@@ -134,7 +131,7 @@ class AntiWeb {
 
     private void pickup(MinecraftClient c, ClientPlayerEntity p, CobwebConfig cfg) {
         ClientWorld w = c.world;
-        BlockPos src = isSource(w, water) ? water : waterSource(w, water);
+        BlockPos src = UseHelper.isSource(w, water) ? water : UseHelper.waterSource(w, water);
         if (ticks > WASH_MAX + GIVE_UP || (ticks > 10 && src == null) || !p.getMainHandStack().isOf(Items.BUCKET)) {
             fail(cfg);
             return;
@@ -145,9 +142,9 @@ class AntiWeb {
             wait = ticks + 2 + RNG.nextInt(3);
         }
         if (src == null) return;
-        if (ticks >= wait && look(w, p, RaycastContext.FluidHandling.SOURCE_ONLY) instanceof BlockHitResult hit
-                && isSource(w, hit.getBlockPos())) {
-            click(c, p, look(w, p, RaycastContext.FluidHandling.NONE));
+        if (ticks >= wait && UseHelper.look(w, p, RaycastContext.FluidHandling.SOURCE_ONLY) instanceof BlockHitResult hit
+                && UseHelper.isSource(w, hit.getBlockPos())) {
+            UseHelper.click(c, p, UseHelper.look(w, p, RaycastContext.FluidHandling.NONE));
             if (isWeb(w, web)) cooldown = RETRY;
             enter(Phase.RETURN, Math.max(1, cfg.returnDelay) + RNG.nextInt(3));
             return;
@@ -228,25 +225,6 @@ class AntiWeb {
         lastPitch = p.getPitch();
     }
 
-    /** Hozirgi qarash (serverga oldingi tickda ketgan) qayerga tushyapti - paqir ham aynan shunday hisoblaydi. */
-    private static BlockHitResult look(ClientWorld w, ClientPlayerEntity p, RaycastContext.FluidHandling fluids) {
-        Vec3d eye = p.getEyePos();
-        Vec3d end = eye.add(Vec3d.fromPolar(p.getPitch(), p.getYaw()).multiply(p.getBlockInteractionRange()));
-        BlockHitResult hit = w.raycast(new RaycastContext(eye, end, RaycastContext.ShapeType.OUTLINE, fluids, p));
-        return hit.getType() == HitResult.Type.BLOCK ? hit : null;
-    }
-
-    /** O'ng tugma vanilla tartibida: avval blokka, u hech narsa qilmasa - qo'ldagi narsa ishlatiladi. */
-    private static void click(MinecraftClient c, ClientPlayerEntity p, BlockHitResult block) {
-        if (block != null) {
-            BlockState st = c.world.getBlockState(block.getBlockPos());
-            if (st.createScreenHandlerFactory(c.world, block.getBlockPos()) == null
-                    && c.interactionManager.interactBlock(p, Hand.MAIN_HAND, block).isAccepted()) return;
-        }
-        ActionResult r = c.interactionManager.interactItem(p, Hand.MAIN_HAND);
-        if (r.isAccepted()) p.swingHand(Hand.MAIN_HAND);
-    }
-
     // ------------------------------------------------------------ topish
     /** Bizni ushlab turgan ip: avval gavdadagi, keyin oyoqdagi, keyin yondan tegib turgani. */
     private static BlockPos touchingWeb(ClientWorld w, ClientPlayerEntity p) {
@@ -304,19 +282,6 @@ class AntiWeb {
             return Vec3d.ofCenter(feet);
         }
         return null;
-    }
-
-    private static BlockPos waterSource(ClientWorld w, BlockPos around) {
-        if (isSource(w, around)) return around;
-        for (Direction d : Direction.values()) {
-            if (isSource(w, around.offset(d))) return around.offset(d);
-        }
-        return null;
-    }
-
-    private static boolean isSource(ClientWorld w, BlockPos pos) {
-        FluidState fs = w.getFluidState(pos);
-        return fs.isStill() && fs.isOf(Fluids.WATER);
     }
 
     private static boolean isWeb(ClientWorld w, BlockPos pos) {

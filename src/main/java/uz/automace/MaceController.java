@@ -3,6 +3,8 @@ package uz.automace;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.KineticWeaponComponent;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -16,24 +18,54 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
+import uz.autoclutch.AutoClutchClient;
 import uz.autotnt.AutoTntConfig;
+import uz.spearlunger.Config;
 import uz.spearlunger.InvHelper;
 import uz.spearlunger.Rotations;
 
 /**
- * Auto Mace: tushayotganda (minFall+) nishon urish masofasiga kirishi bilan mace'ga o'tib uradi - almashtirish va
- * zarba BITTA tickda (cooldown yo'qolmaydi). "Eng kuchli" rejimida yerga/nishonga tegishdan oldingi oxirgi tickda
- * uradi (tushish masofasi va zarar maksimal). Nishon qalqon ushlasa avval bolta bilan o'chiradi.
+ * Auto Mace: tepadan dushman ustiga tushayotganda (minFall+) kombinatsiya:
+ *  1. spear zaryadi (o'ng tugma bosib turiladi) - uzoqdan, tushish tezligi kinetik zararni oshiradi;
+ *  2. qilich; nishon qalqon ushlab tursa qilich o'rniga bolta (qalqon o'chadi) - bolta hotbar'da bo'lmasa inventardan;
+ *  3. mace - "Eng kuchli" rejimida yerga/nishonga tegishdan oldingi oxirgi tickda (tushish masofasi maksimal).
+ * Mace eng muhim zarba: tushish hisoblab boriladi, vaqt yetmasa oldingi bosqichlar tashlab ketiladi.
+ * Har bir qurol avval ko'rinib tanlanadi, keyingi tickda uradi.
  */
 public class MaceController {
+    /** Nishonga shuncha tick qolganda kombo boshlanadi (undan oldin kamera va slotga tegmaymiz). */
+    private static final int START_TICKS = 30;
+    /** Mace uchun: tanlash + zarba. */
+    private static final int MACE_TICKS = 2;
+
+    private enum Weapon { SPEAR, SWORD, AXE, MACE }
+
+    /** Tushish hisobi: necha tickdan keyin nishonga yetamiz va qaysi tick oxirgi imkoniyat (-1 = yetmaymiz). */
+    private record Fall(int reachIn, int lastIn) {}
+
     private int cooldown = 0, returnIn = -1, returnSlot = -1;
     private String last = null;
     /** Elytra yechilgach: shu nishonga darhol urish rejimi (min tushish kutilmaydi). */
     private LivingEntity armedTarget = null;
     private int armedTicks = 0;
+
+    // kombo
+    private LivingEntity target = null;
+    private int original = -1, heldSlot = -1, heldTicks = 0, spearHurt = 0;
+    private boolean spearDone = false, swordDone = false, axeDone = false, charging = false, hitDone = false;
+    /** Bu yiqilishni Auto Clutch'ga berdik - yerga tushguncha kombo boshlamaymiz. */
+    private boolean yielded = false;
+    /** Inventardan olingan bolta: {inventar slot, hotbar slot}. */
+    private int[] borrowed = null;
+
+    /** Hozir dushman ustiga tushib uryapmiz - boshqa modullar (Auto Clutch) slot va kameraga tegmasin. */
+    public boolean busy() {
+        return target != null || armedTarget != null;
+    }
 
     /** Auto Elytra elytra'ni yechganda chaqiradi: keyingi ticklarda shu nishonga darhol uramiz. */
     public void arm(LivingEntity target, int ticks) {
@@ -71,24 +103,42 @@ public class MaceController {
 
     public void tick(MinecraftClient c) {
         ClientPlayerEntity p = c.player;
-        if (p == null || c.world == null || c.interactionManager == null) return;
+        if (p == null || c.world == null || c.interactionManager == null || !p.isAlive()) {
+            releaseUse(c);
+            target = null;
+            armedTarget = null;
+            borrowed = null;
+            returnIn = returnSlot = -1;
+            return;
+        }
         MaceConfig cfg = MaceConfig.get();
         while (AutoMaceClient.keyToggle.wasPressed()) {
             cfg.enabled = !cfg.enabled;
             MaceConfig.save();
             p.sendMessage(Text.literal(cfg.enabled ? "§aAuto Mace: ON" : "§cAuto Mace: OFF"), true);
         }
-        // eski slotga qaytish (kechikish bilan)
-        if (returnIn >= 0 && returnIn-- == 0) {
+        if (InvHelper.screenOpen(c)) {
+            releaseUse(c);
+            return;
+        }
+        // eski slotga (va inventardan olingan boltani joyiga) qaytish
+        if (yielded && !falling(p)) yielded = false;
+        // (yiqilishdan Auto Clutch qutqarayotgan bo'lsa - u tugaguncha kutamiz)
+        if (target == null && !yielded && !AutoClutchClient.CONTROLLER.busy() && returnIn >= 0 && returnIn-- == 0) {
             if (returnSlot >= 0) InvHelper.select(p, returnSlot);
             returnSlot = -1;
+            if (borrowed != null && InvHelper.returnItems()) InvHelper.swap(c, p, borrowed[0], borrowed[1]);
+            borrowed = null;
         }
         if (cooldown > 0) cooldown--;
-        if (!cfg.enabled || cooldown > 0 || InvHelper.screenOpen(c) || p.isSpectator()) return;
+        if (!cfg.enabled || p.isSpectator()) {
+            if (target != null) finish(c, p, cfg);
+            return;
+        }
         // elytra yechilgandan keyin: min tushish kutilmaydi, masofaga kirishi bilan uramiz
         if (armedTarget != null) {
             if (--armedTicks < 0 || p.isOnGround() || !armedTarget.isAlive()) armedTarget = null;
-            else {
+            else if (cooldown == 0) {
                 Vec3d eye = p.getEyePos();
                 Vec3d center = armedTarget.getBoundingBox().getCenter();
                 Rotations.turn(p, Rotations.yawTo(eye, center), Rotations.pitchTo(eye, center), 30);
@@ -96,50 +146,227 @@ public class MaceController {
                 return;
             }
         }
-        if (p.isOnGround() || p.isTouchingWater() || p.isGliding() || p.getVelocity().y >= 0) return;
-        if (p.fallDistance < cfg.minFall) return;
+        if (target == null) {
+            if (cooldown == 0 && canStart(p, cfg)) start(c, p, cfg);
+            if (target == null) return;
+        }
+        combo(c, p, cfg);
+    }
 
-        LivingEntity target = pick(c, p, cfg);
-        if (target == null) return;
-        Vec3d eye = p.getEyePos();
+    // ------------------------------------------------------------ kombo
+    private static boolean falling(ClientPlayerEntity p) {
+        return !p.isOnGround() && !p.isTouchingWater() && !p.isGliding() && !p.hasVehicle() && !p.isClimbing();
+    }
+
+    private boolean canStart(ClientPlayerEntity p, MaceConfig cfg) {
+        return !yielded && falling(p) && p.getVelocity().y < -0.1 && borrowed == null && !p.isUsingItem();
+    }
+
+    private void start(MinecraftClient c, ClientPlayerEntity p, MaceConfig cfg) {
+        LivingEntity t = pick(c, p, cfg);
+        if (t == null) return;
+        // yolg'iz mace ham, qilich/spear ham bo'lmasa kameraga tegmaymiz
+        if (mace(p, t, cfg) < 0 && (!cfg.autoSwitch || (sword(p) < 0 && spear(p) < 0))) return;
+        target = t;
+        original = returnSlot >= 0 ? returnSlot : p.getInventory().getSelectedSlot();
+        returnIn = returnSlot = -1;
+        heldSlot = -1;
+        heldTicks = 0;
+        spearDone = swordDone = axeDone = hitDone = false;
+        spearHurt = t.hurtTime;
+    }
+
+    private void combo(MinecraftClient c, ClientPlayerEntity p, MaceConfig cfg) {
+        if (!falling(p) || !target.isAlive() || target.isRemoved()) {
+            finish(c, p, cfg);
+            return;
+        }
         double reach = cfg.reachTenths / 10.0;
-        double d = eye.distanceTo(closest(target, eye));
-        if (d > reach) return;
-
-        if (!cfg.requireCrosshair) {
-            Vec3d center = target.getBoundingBox().getCenter();
-            Rotations.turn(p, Rotations.yawTo(eye, center), Rotations.pitchTo(eye, center), 30);
+        Fall f = simulate(c.world, p, target, reach);
+        if (f.reachIn < 0) {
+            if (closestLater(p, target) > reach + 2) finish(c, p, cfg);   // yonidan o'tib ketyapmiz
+            else if (!cfg.requireCrosshair) aim(p);
+            return;
         }
-        if (cfg.timing == 0 && !lastChance(c.world, p, target, reach)) return;   // keyingi tickda ham yetamiz - kutamiz
-
-        int original = p.getInventory().getSelectedSlot();
-        // qalqon: avval bolta (qalqon 5 soniya ishlamaydi), mace keyingi tickda
-        if (cfg.axeShield && target.isBlocking()) {
-            int axe = weapon(p, "_axe");
-            if (axe >= 0) {
-                InvHelper.select(p, axe);
-                c.interactionManager.attackEntity(p, target);
-                p.swingHand(Hand.MAIN_HAND);
-                cooldown = 1;
-                last = "bolta (qalqon)";
-                return;
-            }
+        boolean blocking = target.isBlocking();
+        if (blocking && !axeDone && !hitDone && f.reachIn >= 5 && f.reachIn <= 12 && f.reachIn + MACE_TICKS > f.lastIn
+                && lethal(p, target) && AutoClutchClient.CONTROLLER.canSave(c.world, p)) {
+            // qalqon turibdi: bolta + mace'ga vaqt yetmaydi, faqat bolta esa yiqilishdan o'ldiradi - clutch qilamiz
+            boolean ours = heldSlot >= 0 && p.getInventory().getSelectedSlot() == heldSlot;
+            finish(c, p, cfg);
+            if (ours) InvHelper.select(p, original);
+            returnSlot = -1;
+            yielded = true;
+            last = "qalqon - clutch";
+            return;
         }
-        int mace = cfg.autoSwitch ? mace(p, target, cfg) : (p.getMainHandStack().isOf(Items.MACE) ? original : -1);
-        if (mace < 0) return;
-        InvHelper.select(p, mace);   // bir tickda almashtirib uramiz
+        if (cfg.autoSwitch && blocking && cfg.axeShield && !axeDone && axe(p) < 0 && cfg.axeFromInventory
+                && borrowed == null && !charging) fetchAxe(c, p, f);
+        if (c.currentScreen != null) return;   // inventar ochiq (bolta olinyapti)
+        if (!cfg.requireCrosshair) aim(p);
+
+        Weapon w = choose(p, cfg, f, blocking);
+        if (w == null) {
+            releaseUse(c);
+            if (hitDone) finish(c, p, cfg);
+            return;
+        }
+        if (w != Weapon.SPEAR) releaseUse(c);
+        int slot = slot(p, w, cfg);
+        if (slot != heldSlot || p.getInventory().getSelectedSlot() != slot) {
+            InvHelper.select(p, slot);
+            heldSlot = slot;
+            heldTicks = 0;
+            return;   // urish - eng tezi keyingi tickda
+        }
+        heldTicks++;
+        if (w == Weapon.SPEAR) {
+            charge(c, p);
+            return;
+        }
+        if (f.reachIn > 0 || p.isUsingItem()) return;
+        if (w == Weapon.MACE && cfg.timing == 0 && !lastChance(c.world, p, target, reach)) return;
+        if ((cfg.requireCrosshair || Config.get().ac().requireLookAt) && !lookingAt(p, target, reach)) return;
         c.interactionManager.attackEntity(p, target);
         p.swingHand(Hand.MAIN_HAND);
-        last = String.format("%s %.1f blok", target.getName().getString(), p.fallDistance);
-        cooldown = Math.max(1, cfg.delay);
-        if (cfg.after == 1 && mace != original) {
-            if (cfg.returnDelay <= 0) InvHelper.select(p, original);
+        hitDone = true;
+        last = switch (w) {
+            case AXE -> "bolta (qalqon)";
+            case SWORD -> "qilich";
+            default -> String.format("%s %.1f blok", target.getName().getString(), p.fallDistance);
+        };
+        if (cfg.messages) p.sendMessage(Text.literal("§6Auto Mace: " + last), true);
+        if (w == Weapon.AXE) axeDone = true;
+        else if (w == Weapon.SWORD) swordDone = true;
+        else {
+            cooldown = Math.max(1, cfg.delay);
+            finish(c, p, cfg);
+        }
+    }
+
+    /** Shu tickda qaysi qurol qo'lda bo'lishi kerak. */
+    private Weapon choose(ClientPlayerEntity p, MaceConfig cfg, Fall f, boolean blocking) {
+        boolean hasMace = p.fallDistance + 0.5 >= cfg.minFall && mace(p, target, cfg) >= 0;
+        if (!cfg.autoSwitch) return hasMace ? Weapon.MACE : null;
+        // qalqon turganda mace zarar bermaydi - boltaga vaqt kam bo'lsa ham avval bolta
+        if (blocking && cfg.axeShield && !axeDone && axe(p) >= 0) return Weapon.AXE;
+        if (cfg.useSpear && !spearDone && !axeDone && !swordDone) {
+            int s = spear(p);
+            if (s < 0) spearDone = true;
             else {
-                returnSlot = original;
-                returnIn = cfg.returnDelay;
+                KineticWeaponComponent k = p.getInventory().getStack(s).get(DataComponentTypes.KINETIC_WEAPON);
+                int delay = k == null ? 0 : k.delayTicks();
+                if (target.hurtTime > spearHurt && charging) spearDone = true;   // spear tegdi
+                spearHurt = target.hurtTime;
+                // boshlash: zaryadga vaqt bo'lsin; tugatish: qilich/mace tanlashga ulguraylik
+                if (!charging && f.reachIn < delay + 3) spearDone = true;
+                if (charging && f.reachIn <= 1) spearDone = true;
+                if (!spearDone) return Weapon.SPEAR;
             }
         }
-        if (cfg.messages) p.sendMessage(Text.literal("§6Auto Mace: " + last), true);
+        if (cfg.useSword && !swordDone && !axeDone && sword(p) >= 0) {
+            boolean held = heldSlot == sword(p) && p.getInventory().getSelectedSlot() == heldSlot;
+            int hitAt = Math.max(f.reachIn, held ? 0 : 1);
+            if (!hasMace ? hitAt <= f.lastIn : hitAt + MACE_TICKS <= f.lastIn) return Weapon.SWORD;
+        }
+        return hasMace ? Weapon.MACE : null;
+    }
+
+    private void charge(MinecraftClient c, ClientPlayerEntity p) {
+        if (!charging) {
+            charging = true;
+            c.interactionManager.interactItem(p, Hand.MAIN_HAND);
+        }
+        c.options.useKey.setPressed(true);   // bosib turmasak vanilla zaryadni darhol to'xtatadi
+    }
+
+    private void releaseUse(MinecraftClient c) {
+        if (!charging) return;
+        charging = false;
+        spearDone = true;
+        c.options.useKey.setPressed(false);
+        if (c.player != null && c.interactionManager != null && c.player.isUsingItem()) {
+            c.interactionManager.stopUsingItem(c.player);
+        }
+    }
+
+    /** Boltani inventardan (E bilan) olib kelish - faqat inventar yopilib, urishga ulgursa. */
+    private void fetchAxe(MinecraftClient c, ClientPlayerEntity p, Fall f) {
+        Config.AntiCheat ac = Config.get().ac();
+        int need = (ac.openInventory ? Math.max(0, ac.invShowTicks) : 0) + 2;
+        if (f.lastIn < need) return;
+        int from = -1, bestRank = -1;
+        for (int i = 9; i < 36; i++) {
+            int r = rank(p.getInventory().getStack(i), "_axe");
+            if (r > bestRank) {
+                bestRank = r;
+                from = i;
+            }
+        }
+        if (from < 0) return;
+        int to = -1;
+        for (int h = 0; h < 9 && to < 0; h++) {
+            if (h != original && p.getInventory().getStack(h).isEmpty()) to = h;
+        }
+        for (int h = 8; h >= 0 && to < 0; h--) {   // bo'sh joy yo'q: komboga kerak bo'lmagan slot
+            if (h != original && h != sword(p) && h != spear(p) && !p.getInventory().getStack(h).isOf(Items.MACE)) to = h;
+        }
+        if (to < 0) return;
+        InvHelper.swap(c, p, from, to);
+        borrowed = new int[] {from, to};
+    }
+
+    private void finish(MinecraftClient c, ClientPlayerEntity p, MaceConfig cfg) {
+        releaseUse(c);
+        target = null;
+        // komboda hech narsa tanlamagan bo'lsak slotga tegmaymiz
+        boolean ours = heldSlot >= 0 && p.getInventory().getSelectedSlot() == heldSlot;
+        if (ours && heldSlot != original && (cfg.after == 1 || !hitDone || borrowed != null)) returnSlot = original;
+        if (returnSlot >= 0 || borrowed != null) returnIn = Math.max(1, cfg.returnDelay);
+        if (cooldown == 0) cooldown = 5;
+    }
+
+    /** Mace zarbasisiz yerga tushsak o'lamizmi (zirhni hisobga olmaymiz - yiqilish zararini faqat enchant kamaytiradi). */
+    private static boolean lethal(ClientPlayerEntity p, LivingEntity t) {
+        return p.fallDistance + p.getY() - t.getY() - 3 >= p.getHealth() + p.getAbsorptionAmount() - 1;
+    }
+
+    private void aim(ClientPlayerEntity p) {
+        Vec3d eye = p.getEyePos(), center = target.getBoundingBox().getCenter();
+        Rotations.turn(p, Rotations.yawTo(eye, center), Rotations.pitchTo(eye, center), 1.0f);
+    }
+
+    private static boolean lookingAt(ClientPlayerEntity p, LivingEntity t, double reach) {
+        Vec3d eye = p.getEyePos();
+        Box b = t.getBoundingBox().expand(t.getTargetingMargin());
+        return b.contains(eye) || b.raycast(eye, eye.add(p.getRotationVector().multiply(reach + 0.5))).isPresent();
+    }
+
+    // ------------------------------------------------------------ tushish hisobi
+    private static Fall simulate(ClientWorld w, ClientPlayerEntity p, LivingEntity t, double reach) {
+        Vec3d v = p.getVelocity(), feet = p.getEntityPos();
+        double eyeH = p.getStandingEyeHeight();
+        int first = -1, lastIn = -1;
+        for (int i = 0; i <= START_TICKS; i++) {
+            Vec3d eye = feet.add(0, eyeH, 0);
+            boolean in = eye.distanceTo(closest(t, eye)) <= reach;
+            if (in) {
+                if (first < 0) first = i;
+                lastIn = i;
+            } else if (first >= 0) break;
+            Vec3d next = feet.add(v);
+            if (w.raycast(new RaycastContext(feet, next, RaycastContext.ShapeType.COLLIDER,
+                    RaycastContext.FluidHandling.ANY, p)).getType() != HitResult.Type.MISS) break;   // yerga tushdik
+            feet = next;
+            v = new Vec3d(v.x * 0.91, (v.y - 0.08) * 0.98, v.z * 0.91);
+        }
+        return new Fall(first, lastIn);
+    }
+
+    /** Nishon balandligiga tushganimizda gorizontal qancha uzoq bo'lamiz. */
+    private static double closestLater(ClientPlayerEntity p, LivingEntity t) {
+        if (p.getY() < t.getY() - 0.5) return Double.MAX_VALUE;
+        return Math.hypot(p.getX() - t.getX(), p.getZ() - t.getZ());
     }
 
     /** Keyingi tickda nishon masofadan chiqadimi yoki yerga tegamizmi - unda hozir uramiz (eng ko'p tushish). */
@@ -156,23 +383,31 @@ public class MaceController {
                 RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.ANY, p)).getType() != HitResult.Type.MISS;
     }
 
+    /** Tushishimizda haqiqatan yetadigan nishon (gorizontal eng yaqini). */
     private LivingEntity pick(MinecraftClient c, ClientPlayerEntity p, MaceConfig cfg) {
+        double reach = cfg.reachTenths / 10.0;
         if (cfg.requireCrosshair) {
-            if (c.crosshairTarget instanceof EntityHitResult ehr && ehr.getEntity() instanceof LivingEntity le
-                    && valid(p, le, cfg)) return le;
-            return null;
+            LivingEntity le = c.crosshairTarget instanceof EntityHitResult ehr
+                    && ehr.getEntity() instanceof LivingEntity e && valid(p, e, cfg) ? e : null;
+            return le != null && engage(c.world, p, le, reach, cfg) ? le : null;
         }
+        double range = cfg.rangeTenths / 10.0;
         LivingEntity best = null;
         double bestD = Double.MAX_VALUE;
-        for (LivingEntity e : c.world.getEntitiesByClass(LivingEntity.class, p.getBoundingBox().expand(6),
-                x -> valid(p, x, cfg))) {
-            double d = e.squaredDistanceTo(p);
-            if (d < bestD) {
-                bestD = d;
-                best = e;
-            }
+        for (LivingEntity e : c.world.getEntitiesByClass(LivingEntity.class,
+                p.getBoundingBox().expand(range, 4, range).stretch(0, -40, 0), x -> valid(p, x, cfg))) {
+            double d = Math.hypot(e.getX() - p.getX(), e.getZ() - p.getZ());
+            if (d > range || d >= bestD || !engage(c.world, p, e, reach, cfg)) continue;
+            bestD = d;
+            best = e;
         }
         return best;
+    }
+
+    /** Yetamizmi va yetganda tushish masofasi minFall'dan ko'p bo'ladimi. */
+    private static boolean engage(ClientWorld w, ClientPlayerEntity p, LivingEntity e, double reach, MaceConfig cfg) {
+        Fall f = simulate(w, p, e, reach);
+        return f.reachIn >= 0 && p.fallDistance + Math.max(0, p.getY() - e.getBoundingBox().maxY) >= cfg.minFall;
     }
 
     private static boolean valid(ClientPlayerEntity p, Entity e, MaceConfig cfg) {
@@ -186,6 +421,7 @@ public class MaceController {
 
     /** prefer: 0 avto (zirhliga Breach), 1 Density, 2 Breach, 3 Wind Burst. */
     private static int mace(ClientPlayerEntity p, LivingEntity target, MaceConfig cfg) {
+        if (!cfg.autoSwitch) return p.getMainHandStack().isOf(Items.MACE) ? p.getInventory().getSelectedSlot() : -1;
         String want = switch (Math.floorMod(cfg.prefer, 4)) {
             case 1 -> "density";
             case 2 -> "breach";
@@ -205,12 +441,46 @@ public class MaceController {
         return best;
     }
 
-    private static int weapon(ClientPlayerEntity p, String suffix) {
+    // ------------------------------------------------------------ qurollar (hotbar)
+    private int slot(ClientPlayerEntity p, Weapon w, MaceConfig cfg) {
+        return switch (w) {
+            case SPEAR -> spear(p);
+            case SWORD -> sword(p);
+            case AXE -> axe(p);
+            case MACE -> mace(p, target, cfg);
+        };
+    }
+
+    private static int spear(ClientPlayerEntity p) { return best(p, "_spear"); }
+
+    private static int sword(ClientPlayerEntity p) { return best(p, "_sword"); }
+
+    private static int axe(ClientPlayerEntity p) { return best(p, "_axe"); }
+
+    private static int best(ClientPlayerEntity p, String suffix) {
+        int best = -1, bestRank = -1;
         for (int i = 0; i < 9; i++) {
-            ItemStack s = p.getInventory().getStack(i);
-            if (!s.isEmpty() && Registries.ITEM.getId(s.getItem()).getPath().endsWith(suffix)) return i;
+            int r = rank(p.getInventory().getStack(i), suffix);
+            if (r > bestRank) {
+                bestRank = r;
+                best = i;
+            }
         }
-        return -1;
+        return best;
+    }
+
+    /** Material bo'yicha daraja; bu turdagi qurol bo'lmasa (yoki sinay deb qolgan bo'lsa) -1. */
+    private static int rank(ItemStack s, String suffix) {
+        if (s.isEmpty() || (s.isDamageable() && s.willBreakNextUse())) return -1;
+        String path = Registries.ITEM.getId(s.getItem()).getPath();
+        if (!path.endsWith(suffix)) return -1;
+        if (path.startsWith("netherite")) return 6;
+        if (path.startsWith("diamond")) return 5;
+        if (path.startsWith("iron")) return 4;
+        if (path.startsWith("copper")) return 3;
+        if (path.startsWith("stone")) return 2;
+        if (path.startsWith("golden")) return 1;
+        return 0;
     }
 
     private static int level(ItemStack s, String name) {

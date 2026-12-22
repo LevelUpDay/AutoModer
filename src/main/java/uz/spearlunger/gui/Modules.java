@@ -33,8 +33,6 @@ import uz.bowaim.BowAimClient;
 import uz.bowaim.BowAimConfig;
 import uz.crystalhud.CrystalHudClient;
 import uz.crystalhud.CrystalHudConfig;
-import uz.fallcombo.FallComboClient;
-import uz.fallcombo.FallComboConfig;
 import uz.fastplace.FastPlaceClient;
 import uz.fastplace.FastPlaceConfig;
 import uz.cheststealer.ChestStealerClient;
@@ -158,7 +156,6 @@ public final class Modules {
         AnchorGuardConfig.save();
         StealerConfig.save();
         NametagsConfig.save();
-        FallComboConfig.save();
         ClutchConfig.save();
         PvpConfig.save();
         PearlBoostConfig.save();
@@ -341,13 +338,21 @@ public final class Modules {
                     bool("HUD", "Ekranda nishon va holat", () -> c.hud, v -> c.hud = v));
         }));
 
-        l.add(new Module("Auto Mace", "Tushayotganda nishonga yetishi bilan mace'ga o'tib uradi (bir tickda, eng kuchli paytda)",
+        l.add(new Module("Auto Mace", "Tepadan tushayotganda kombo: spear zaryadi → qilich (qalqonga qarshi bolta) → mace eng kuchli paytda",
                 Module.Category.COMBAT, () -> MaceConfig.get().enabled, v -> MaceConfig.get().enabled = v, () -> {
             MaceConfig c = MaceConfig.get();
             return List.of(
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi", AutoMaceClient.keyToggle),
-                    group("Zarba"),
-                    bool("Avto almashtirish", "Mace'ga o'zi o'tadi (OFF - faqat qo'lda mace bo'lsa)", () -> c.autoSwitch,
+                    group("Kombo"),
+                    bool("Spear zaryadi", "Baland tushayotganda avval spear (o'ng tugma) - tezlik zararni oshiradi",
+                            () -> c.useSpear, v -> c.useSpear = v),
+                    bool("Qilich", "Mace'dan oldin qilich bilan uradi (vaqt yetsa)", () -> c.useSword, v -> c.useSword = v),
+                    bool("Qalqonga bolta", "Nishon qalqon ushlasagina: qilich o'rniga bolta, keyin mace", () -> c.axeShield,
+                            v -> c.axeShield = v),
+                    bool("Boltani inventardan", "Hotbar'da bo'lmasa E bilan oladi, urgach joyiga qaytaradi (faqat qalqonga qarshi)",
+                            () -> c.axeFromInventory, v -> c.axeFromInventory = v),
+                    group("Mace"),
+                    bool("Avto almashtirish", "Qurollarni o'zi almashtiradi (OFF - kombosiz, faqat qo'lda mace bo'lsa)", () -> c.autoSwitch,
                             v -> c.autoSwitch = v),
                     choice("Qaysi mace", "Avto: zirhli nishonga Breach, qolganiga Density",
                             new String[] {"Avto", "Density", "Breach", "Wind Burst"}, () -> Math.floorMod(c.prefer, 4),
@@ -355,8 +360,8 @@ public final class Modules {
                     choice("Urgandan keyin", "Mace'da qoladimi yoki eski slotga qaytadimi",
                             new String[] {"Mace'da qolish", "Eskisiga qaytish"}, () -> Math.floorMod(c.after, 2),
                             v -> c.after = v),
-                    num("Qaytish kechikishi", "Eski slotga qaytishdan oldin", 0, 20, () -> c.returnDelay,
-                            v -> c.returnDelay = v, v -> v == 0 ? "darhol" : v + " tick"),
+                    num("Qaytish kechikishi", "Eski slotga qaytishdan oldin", 1, 20, () -> c.returnDelay,
+                            v -> c.returnDelay = v, v -> v + " tick"),
                     choice("Qachon", "Eng kuchli: yerga tegishdan oldingi oxirgi tickda (maksimal tushish). Darhol: yetishi bilan",
                             new String[] {"Eng kuchli", "Darhol"}, () -> Math.floorMod(c.timing, 2), v -> c.timing = v),
                     num("Min tushish", "Shundan baland tushganda uradi", 1, 30, () -> c.minFall, v -> c.minFall = v,
@@ -365,9 +370,9 @@ public final class Modules {
                             v -> (v / 10.0) + " blok"),
                     num("Kechikish", "Zarbalar orasida eng kami", 1, 20, () -> c.delay, v -> c.delay = v,
                             v -> v + " tick"),
-                    bool("Qalqonni sindirish", "Nishon qalqon ushlasa avval bolta bilan o'chiradi", () -> c.axeShield,
-                            v -> c.axeShield = v),
                     group("Nishon"),
+                    num("Nishon radiusi", "Ostingizdagi nishon gorizontal shundan yaqin bo'lsa", 10, 80, () -> c.rangeTenths,
+                            v -> c.rangeTenths = v, v -> (v / 10.0) + " blok"),
                     bool("Faqat pritselda", "Faqat qarab turgan nishonga (OFF - eng yaqiniga o'zi qaraydi)",
                             () -> c.requireCrosshair, v -> c.requireCrosshair = v),
                     bool("O'yinchilar", "O'yinchilarga", () -> c.players, v -> c.players = v),
@@ -660,40 +665,6 @@ public final class Modules {
                     bool("Xabarlar", "Action bar xabarlari", () -> c.messages, v -> c.messages = v));
         }));
 
-        l.add(new Module("Fall Combo", "Tepadan tushayotganda: spear zaryadi → qilich/bolta → mace'ga o'tish",
-                Module.Category.COMBAT, () -> FallComboConfig.get().enabled, v -> FallComboConfig.get().enabled = v, () -> {
-            FallComboConfig c = FallComboConfig.get();
-            return List.of(
-                    key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", FallComboClient.keyToggle),
-                    group("Kombinatsiya"),
-                    bool("Spear zaryadi", "Avval spear bilan o'ng tugma (tushish tezligi zararni oshiradi)",
-                            () -> c.useSpear, v -> c.useSpear = v),
-                    bool("Qilich/bolta zarbasi", "Spear tegishi bilan qilichga (bo'lmasa boltaga) o'tib uradi",
-                            () -> c.followHit, v -> c.followHit = v),
-                    bool("Qalqonni sindirish", "Nishon qalqon ushlasa avval bolta bilan o'chiradi", () -> c.breakShield,
-                            v -> c.breakShield = v),
-                    bool("Mace'ga o'tish", "Oxirida mace'ni qo'lga oladi (zarbani o'zingiz/X rejimi beradi)",
-                            () -> c.endOnMace, v -> c.endOnMace = v),
-                    bool("1 tick swap", "Almashtirish va zarba bir tickda (zarba kuchsizlanmaydi)", () -> c.sameTickSwap,
-                            v -> c.sameTickSwap = v),
-                    bool("Nishonga qarash", "Tushayotganda nishonga buriladi", () -> c.aim, v -> c.aim = v),
-                    group("Masofalar"),
-                    num("Min balandlik", "Shundan baland tushayotganda", 1, 30, () -> c.minFall, v -> c.minFall = v,
-                            v -> v + " blok"),
-                    num("Nishon radiusi", "Ostingizdagi nishon gorizontal masofasi", 10, 80, () -> c.rangeTenths,
-                            v -> c.rangeTenths = v, v -> (v / 10.0) + " blok"),
-                    num("Qilich masofasi", "Shu masofada qilich bilan uradi", 20, 45, () -> c.hitReachTenths,
-                            v -> c.hitReachTenths = v, v -> (v / 10.0) + " blok"),
-                    num("Spear tegmasa", "Shu masofaga kelganda baribir qilichga o'tadi", 10, 45, () -> c.fallbackTenths,
-                            v -> c.fallbackTenths = v, v -> (v / 10.0) + " blok"),
-                    group("Nishon"),
-                    bool("O'yinchilar", "O'yinchilarga", () -> c.players, v -> c.players = v),
-                    bool("Moblar", "Dushman moblarga ham", () -> c.mobs, v -> c.mobs = v),
-                    bool("Do'stlarga emas", "/tntfriend ro'yxatidagilar", () -> c.ignoreFriends,
-                            v -> c.ignoreFriends = v),
-                    bool("Xabarlar", "Action bar xabarlari", () -> c.messages, v -> c.messages = v));
-        }));
-
         l.add(new Module("Auto Elytra", "Firework bosilganda elytra'ni kiyadi, ochadi va firework'ga qaytadi",
                 Module.Category.MOVEMENT, () -> ElytraConfig.get().enabled, v -> ElytraConfig.get().enabled = v, () -> {
             ElytraConfig c = ElytraConfig.get();
@@ -736,7 +707,7 @@ public final class Modules {
                     bool("HUD", "Uchayotganda elytra durability'si va firework soni", () -> c.hud, v -> c.hud = v));
         }));
 
-        l.add(new Module("Auto Clutch", "Yiqilayotganda tagingizga suv/powder snow/slime/cobweb... qo'yadi (MLG)",
+        l.add(new Module("Auto Clutch", "Yiqilayotganda tagingizga suv/slime/cobweb/wind charge/qayiq... ishlatadi (MLG), blok burchagida ham",
                 Module.Category.MOVEMENT, () -> ClutchConfig.get().enabled, v -> ClutchConfig.get().enabled = v, () -> {
             ClutchConfig c = ClutchConfig.get();
             return List.of(
@@ -749,7 +720,12 @@ public final class Modules {
                     bool("Powder snow", "Powder snow paqiri", () -> c.powderSnow, v -> c.powderSnow = v),
                     bool("Slime", "Slime block", () -> c.slime, v -> c.slime = v),
                     bool("Cobweb", "Cobweb", () -> c.cobweb, v -> c.cobweb = v),
+                    bool("Wind charge", "Yerga tegishdan oldin tagiga otadi", () -> c.windCharge, v -> c.windCharge = v),
+                    bool("Twisting vines", "Nether'da ham ishlaydi", () -> c.vines, v -> c.vines = v),
+                    bool("Sweet berries", "Faqat tuproq/o't ustida, ozgina tikan zarari", () -> c.berries, v -> c.berries = v),
+                    bool("Qayiq", "Oxirgi chora: qo'yib, ichiga minadi. Doim ham ulgurmaydi, ping past bo'lishi kerak", () -> c.boat, v -> c.boat = v),
                     bool("Scaffolding", "Scaffolding", () -> c.scaffolding, v -> c.scaffolding = v),
+                    bool("Honey", "Honey block (zararni 80% kamaytiradi)", () -> c.honey, v -> c.honey = v),
                     bool("Pichan", "Hay bale (zararni 80% kamaytiradi)", () -> c.hay, v -> c.hay = v),
                     group("Boshqa"),
                     bool("Suvni qaytarib olish", "Qo'ngach suvni paqirga oladi", () -> c.pickupWater,
