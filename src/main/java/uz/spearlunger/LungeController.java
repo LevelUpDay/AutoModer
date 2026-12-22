@@ -18,7 +18,6 @@ import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
-import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import uz.autotnt.AutoTntConfig;
 import uz.spearlunger.gui.ClickGuiScreen;
@@ -37,27 +36,25 @@ import java.util.Set;
  */
 public class LungeController {
     private enum Mode { NONE, HOLD, TARGET }
-    private enum Phase { LAUNCH_AIM, LAUNCH_WAIT, FLY, MACE_SWAPPED, FINISH }
 
     private static final Set<Item> BAD_FOOD = Set.of(Items.ROTTEN_FLESH, Items.SPIDER_EYE, Items.POISONOUS_POTATO,
             Items.PUFFERFISH, Items.CHORUS_FRUIT, Items.SUSPICIOUS_STEW);
     private static final Random RNG = new Random();
 
     private Mode mode = Mode.NONE;
-    private Phase phase = Phase.FLY;
-    private int ticksRunning = 0;
-    private int phaseTicks = 0;
     private int sinceReady = 0;
     private int nextExtraDelay = 0;
     private int lunges = 0;
-    private int originalSlot = 0;
     private boolean toggled = false;
-    // R: bir bosish = yoqish/o'chirish, bosib turish = qo'yib yuborguncha (rMode 0)
     private boolean rWasDown = false;
-    private int rPressTicks = 0;
-    private boolean rIgnoreUntilRelease = false;
+    /** "Bitta bosish": hali qilinmagan lunge'lar va oxirgisidan keyin nayza qo'lda turadigan tick. */
+    private int pending = 0, linger = 0;
+    /** Tez almashtirish: keyingi jab'gacha qolgan tick va 2 nayzaning navbati. */
+    private int fastCd = 0;
+    private int lastFast = -1;
     private String lastWarn = null;
-    private LivingEntity target = null;
+    private final Grip grip = new Grip();
+    private final LungeTarget chase = new LungeTarget(this, grip);
 
     // avto-ovqat
     private boolean eating = false;
@@ -68,23 +65,27 @@ public class LungeController {
     // ------------------------------------------------------------ tick
     public void tick(MinecraftClient client) {
         ClientPlayerEntity player = client.player;
-        if (player == null || client.world == null || client.interactionManager == null) {
+        if (player == null || client.world == null || client.interactionManager == null || !player.isAlive()) {
             if (eating) client.options.useKey.setPressed(false);
+            chase.releaseKeys(client);
+            grip.clear();
             mode = Mode.NONE;
-            target = null;
-            eating = false;
-            toggled = false;
+            eating = toggled = rWasDown = false;
+            pending = linger = 0;
             return;
         }
 
         boolean xPressed = false;
         while (SpearLungerClient.keyTarget.wasPressed()) xPressed = true;
-        int holdPresses = 0;
-        while (SpearLungerClient.keyHold.wasPressed()) holdPresses++;
+        int presses = 0;
+        while (SpearLungerClient.keyHold.wasPressed()) presses++;
+        grip.tick();
+        if (fastCd > 0) fastCd--;
 
         if (InvHelper.screenOpen(client)) {
             if (mode != Mode.NONE) stop(client, player, null);
             toggled = false;
+            pending = 0;
             return;
         }
         while (SpearLungerClient.keySettings.wasPressed()) {
@@ -97,9 +98,11 @@ public class LungeController {
             player.sendMessage(Text.literal(Config.get().enabled ? "§aSpear Lunger: ON" : "§cSpear Lunger: OFF"), true);
         }
         if (!Config.get().enabled) {
-            if (mode != Mode.NONE) stop(client, player, null);
+            // Quick Click'dagi "lunge" modul o'chiq bo'lsa ham bitta lunge so'rashi mumkin
+            presses = 0;
+            xPressed = false;
             toggled = false;
-            return;
+            if (mode == Mode.TARGET || (mode == Mode.HOLD && pending == 0 && linger == 0)) stop(client, player, null);
         }
 
         if (mode == Mode.TARGET) {
@@ -107,88 +110,77 @@ public class LungeController {
                 stop(client, player, "§eX: bekor qilindi.");
                 return;
             }
-            tickTarget(client, player);
+            String done = chase.tick(client, player);
+            if (done != null) stop(client, player, done);
             return;
         }
-
         if (xPressed) {
             if (mode == Mode.HOLD) stop(client, player, null);
-            toggled = false;
             startTarget(client, player);
             return;
         }
 
-        boolean wantHold = wantHold(player, holdPresses);
-
-        if (wantHold) {
+        if (wantHold(client, player, presses)) {
             if (mode != Mode.HOLD) {
-                int s = findLungeSpear(player);
-                originalSlot = player.getInventory().getSelectedSlot();
                 mode = Mode.HOLD;
                 sinceReady = 0;
                 lastWarn = null;
-                if (s < 0) {
-                    say(player, "§cHotbar'da Lunge enchantli (yaroqli) nayza topilmadi.");
-                    if (toggled) stop(client, player, null);
-                    // bosib turish rejimida tugma qo'yib yuborilguncha hech narsa qilmaymiz
+                if (Grip.find(player, LungeController::lungeScore, true) < 0) {
+                    say(player, "§cLunge enchantli (yaroqli) nayza topilmadi - hotbar'da ham, inventarda ham yo'q.");
+                    stop(client, player, null);
+                    mode = Mode.HOLD;   // tugma qo'yib yuborilguncha qayta yozmaymiz
                     return;
                 }
-                select(player, s);
+                grip.begin(player);
             }
             tickHold(client, player);
         } else if (mode == Mode.HOLD) {
             stop(client, player, null);
+        } else if (grip.active()) {
+            grip.release(client, player);
         }
     }
 
     // ------------------------------------------------------------ R rejimi
-    /** R holati: rMode 0 = avto (bir bosish yoqadi/o'chiradi, bosib turish - qo'yib yuborguncha), 1 = bosib turish, 2 = bosib yoqish. */
-    private boolean wantHold(ClientPlayerEntity player, int presses) {
+    /** rMode: 0 = bosib turish, 1 = bitta bosish - bitta lunge, 2 = bosib yoqish / yana bosib o'chirish. */
+    private boolean wantHold(MinecraftClient client, ClientPlayerEntity player, int presses) {
+        // inventarni o'zimiz ochganda vanilla tugmalarni "qo'yib yuborilgan" deb hisoblaydi
+        boolean down = client.currentScreen != null ? rWasDown : SpearLungerClient.keyHold.isPressed();
+        rWasDown = down && Config.get().enabled;
         int rMode = Math.floorMod(Config.get().rMode, 3);
-        boolean down = SpearLungerClient.keyHold.isPressed();
-        boolean result;
         if (rMode == 1) {
-            result = down;
+            if (presses > 0) pending = Math.min(3, pending + presses);
         } else if (rMode == 2) {
-            if (presses % 2 == 1) setToggled(player, !toggled);
-            result = toggled;
+            if (presses % 2 == 1) {
+                toggled = !toggled;
+                player.sendMessage(Text.literal(toggled ? "§aAuto Lunge: ON §7(yana bossangiz o'chadi)" : "§cAuto Lunge: OFF"), true);
+            }
         } else {
-            if (down && !rWasDown) {
-                // bosish boshlandi
-                rPressTicks = 0;
-                if (toggled) {
-                    setToggled(player, false);
-                    rIgnoreUntilRelease = true;
-                }
-            } else if (!down && !rWasDown && presses > 0) {
-                // juda tez bosildi (bitta tick ichida bosib qo'yib yuborildi)
-                setToggled(player, !toggled);
-            }
-            if (down) rPressTicks++;
-            if (!down && rWasDown) {
-                // qisqa bosish = yoqish; uzoq bosib turilgan bo'lsa qo'yib yuborilganda o'chadi
-                if (!rIgnoreUntilRelease && rPressTicks <= 6) setToggled(player, true);
-                rIgnoreUntilRelease = false;
-            }
-            result = toggled || (down && !rIgnoreUntilRelease);
+            toggled = false;
         }
-        rWasDown = down;
-        return result;
+        if (pending == 0 && linger > 0) linger--;
+        return pending > 0 || linger > 0 || (rMode == 0 && rWasDown) || (rMode == 2 && toggled);
     }
 
-    private void setToggled(ClientPlayerEntity player, boolean on) {
-        if (toggled == on) return;
-        toggled = on;
-        player.sendMessage(Text.literal(on ? "§aAuto Lunge: ON §7(R - o'chirish)" : "§cAuto Lunge: OFF"), true);
+    /** Bitta lunge (Quick Click). */
+    public void once() {
+        if (mode != Mode.TARGET) pending = Math.min(3, pending + 1);
+    }
+
+    public boolean targeting() {
+        return mode == Mode.TARGET;
+    }
+
+    public boolean diving(ClientPlayerEntity p) {
+        return mode == Mode.TARGET && chase.diving(p);
     }
 
     private void tickHold(MinecraftClient client, ClientPlayerEntity player) {
+        if (!grip.active()) return;
         if (eating) {
             tickEat(client, player);
             return;
         }
-        int s = findLungeSpear(player);
-        if (s < 0) return;
         if (hungerLow(player) && Config.get().autoEat) {
             int f = findFood(player);
             if (f >= 0) {
@@ -196,26 +188,56 @@ public class LungeController {
                 return;
             }
         }
-        swapAndLunge(client, player, s);
+        if (step(client, player, pending > 0 || linger == 0) && pending > 0 && --pending == 0) linger = 12;
+        // bitta bosishda ishlamaydigan holat (suv, ochlik...) - abadiy kutib turmasin
+        if (pending > 0 && lastWarn != null) pending = 0;
     }
 
     /**
-     * Nayzaga o'tish va jab BITTA tickda: qo'ldagi narsa almashganda cooldown player tick'ida nolga tushadi -
-     * undan oldin (shu tickning boshida) urilsa, server ham, client ham avvalgi (to'lgan) cooldown'ni hisoblaydi.
-     * Shuning uchun birinchi lunge darhol chiqadi, keyingilari esa nayzaning o'z cooldown'i bilan.
+     * Har tick chaqiriladi: nayzani qo'lga oladi (inventarda bo'lsa E bilan) va jab = true bo'lsa mumkin bo'lishi bilan
+     * lunge qiladi. true = shu tickda lunge bo'ldi.
      */
-    private void swapAndLunge(MinecraftClient client, ClientPlayerEntity player, int spear) {
-        if (Config.get().fastSwitch) {
-            // cooldown skip aynan "bir tickda almashtirish"ga asoslangan - foydalanuvchi ataylab yoqqan
-            PacketGate.bypass(() -> fastSwitchLunge(client, player, spear));
-            return;
-        }
+    boolean step(MinecraftClient client, ClientPlayerEntity player, boolean jab) {
+        if (grip.take(client, player, LungeController::lungeScore) || client.currentScreen != null) return false;
+        int spear = findLungeSpear(player);
+        if (spear < 0) return false;
+        Config cfg = Config.get();
+        if (cfg.fastSwitch) return fastStep(client, player, spear, jab);
         if (player.getInventory().getSelectedSlot() != spear) {
             select(player, spear);
             nextExtraDelay = 0;
-            sinceReady = 1;   // qo'shimcha kechikishsiz - darhol
+            sinceReady = 1;
+            // Slot va jab alohida ticklarda ketsa server cooldown'ni noldan boshlaydi - bu yerda ham kutamiz.
+            if (PacketGate.enabled()) return false;
         }
-        tryLunge(client, player);
+        return jab && attackNow(client, player);
+    }
+
+    /** Tez almashtirish: jab'lar orasida kamida fastGap tick; orada bo'sh slotga qaytiladi (cooldown skip shunga tayanadi). */
+    private boolean fastStep(MinecraftClient client, ClientPlayerEntity player, int spear, boolean jab) {
+        Config cfg = Config.get();
+        int second = cfg.dualSpear ? findSecondLungeSpear(player, spear) : -1;
+        int gap = Math.max(2, cfg.fastGap);
+        if (fastCd > 0 || !jab) {
+            // jab'dan keyin nayza bir oz qo'lda turadi, keyin bo'sh slot
+            if (fastCd <= gap - Math.max(1, gap / 2)) select(player, restSlot(player, spear, second));
+            return false;
+        }
+        int use = second >= 0 && lastFast == spear ? second : spear;
+        boolean[] ok = {false};
+        // cooldown skip aynan "bir tickda almashtirish"ga asoslangan - foydalanuvchi ataylab yoqqan
+        PacketGate.bypass(() -> ok[0] = stabFast(client, player, use));
+        if (ok[0]) {
+            lastFast = use;
+            fastCd = gap;
+            return true;
+        }
+        int rest = restSlot(player, spear, second);
+        select(player, rest);
+        if (lastWarn == null && slowsAttack(player.getInventory().getStack(rest))) {
+            player.sendMessage(Text.literal("§eLunge: hotbar'da bo'sh slot (yoki oddiy blok) kerak - cooldown skip uchun."), true);
+        }
+        return false;
     }
 
     /**
@@ -227,20 +249,9 @@ public class LungeController {
      *  - bo'sh qo'l / oddiy blok: attack speed 4 => 5 tick, ya'ni (0 + 5) / 5 = 1.0 - har doim o'tadi.
      * Shuning uchun har tick: [nayzaga o'tish][STAB] ... [bo'sh (tez) slotga qaytish] paketlarini ketma-ket
      * yuboramiz - server player tick'ida qo'lda yana bo'sh slot turadi va atribut "tez" bo'lib qoladi.
-     * Natija: 1 nayza = har tickda 1 lunge; 2 nayza = har tickda 2 lunge (ikki barobar tez uchish).
+     * Shuning uchun slot + STAB bir tickda ketadi, bo'sh slotga esa bir-ikki tickdan keyin qaytiladi.
+     * Server tekshiruvi client'da takrorlanadi.
      */
-    private void fastSwitchLunge(MinecraftClient client, ClientPlayerEntity player, int spear) {
-        int second = Config.get().dualSpear ? findSecondLungeSpear(player, spear) : -1;
-        int rest = restSlot(player, spear, second);
-        boolean any = stabFast(client, player, spear);
-        if (second >= 0) any |= stabFast(client, player, second);
-        select(player, rest);
-        if (!any && slowsAttack(player.getInventory().getStack(rest))) {
-            warnOnce(player, "§eLunge: hotbar'da bo'sh slot (yoki oddiy blok) kerak - cooldown skip uchun.");
-        }
-    }
-
-    /** Nayzaga o'tib (server tekshiruvini client'da takrorlab) jab qiladi. */
     private boolean stabFast(MinecraftClient client, ClientPlayerEntity player, int slot) {
         select(player, slot);
         ItemStack stack = player.getMainHandStack();
@@ -342,156 +353,29 @@ public class LungeController {
     // ------------------------------------------------------------ X rejimi
     private void startTarget(MinecraftClient client, ClientPlayerEntity player) {
         Config cfg = Config.get();
+        toggled = false;
+        pending = linger = 0;
         LivingEntity t = findTarget(client, player);
         if (t == null) {
             say(player, "§cX: atrofda (" + cfg.rangeHorizontal + "x" + cfg.rangeVertical
                     + " blok) mos nishon topilmadi.");
             return;
         }
-        int s = findLungeSpear(player);
-        if (s < 0) {
-            say(player, "§cHotbar'da Lunge enchantli (yaroqli) nayza topilmadi.");
+        if (Grip.find(player, LungeController::lungeScore, true) < 0) {
+            say(player, "§cLunge enchantli (yaroqli) nayza topilmadi - hotbar'da ham, inventarda ham yo'q.");
             return;
         }
-        Phase start = Phase.FLY;
-        if (cfg.targetRequireAir && player.isOnGround()) {
-            if (cfg.windChargeJump && find(player, Items.WIND_CHARGE) >= 0) {
-                start = Phase.LAUNCH_AIM;
-            } else {
-                say(player, "§cX: siz havoda emassiz (yerda turibsiz)"
-                        + (cfg.windChargeJump ? " va hotbar'da wind charge yo'q." : "."));
-                return;
-            }
-        }
-        target = t;
         mode = Mode.TARGET;
-        phase = start;
-        phaseTicks = 0;
-        ticksRunning = 0;
         sinceReady = 0;
         lunges = 0;
         lastWarn = null;
-        originalSlot = player.getInventory().getSelectedSlot();
-        // nayzani oldindan olmaymiz: jab tickida bir tickda almashtiramiz (cooldown nolga tushmaydi)
+        chase.start(player, t);
         say(player, "§aX: nishon — " + t.getName().getString());
     }
 
-    private void tickTarget(MinecraftClient client, ClientPlayerEntity player) {
-        Config cfg = Config.get();
-        Config.AntiCheat ac = cfg.ac();
-        ticksRunning++;
-        phaseTicks++;
-        if (phase == Phase.FINISH) {
-            stop(client, player, "§aX: tugadi.");
-            return;
-        }
-        if (target == null || !target.isAlive() || target.isRemoved()) {
-            stop(client, player, "§eX: nishon yo'qoldi.");
-            return;
-        }
-        if (ticksRunning > cfg.targetTimeoutTicks) {
-            stop(client, player, "§eX: vaqt tugadi.");
-            return;
-        }
-
-        Vec3d eye = player.getEyePos();
-        Vec3d center = target.getBoundingBox().getCenter();
-        float yawToTarget = Rotations.yawTo(eye, center);
-
-        switch (phase) {
-            case LAUNCH_AIM -> {
-                // darhol: pastga qarash faqat ishlatish paketida (kamera qimirlamaydi), shu tickda eski slotga
-                int w = find(player, Items.WIND_CHARGE);
-                if (w < 0) { stop(client, player, "§cWind charge tugadi."); return; }
-                int back = player.getInventory().getSelectedSlot();
-                float oy = player.getYaw(), op = player.getPitch();
-                select(player, w);
-                player.setYaw(yawToTarget);
-                player.setPitch(90.0f);
-                client.interactionManager.interactItem(player, Hand.MAIN_HAND);
-                player.swingHand(Hand.MAIN_HAND);
-                player.setYaw(oy);
-                player.setPitch(op);
-                select(player, back);
-                phase = Phase.LAUNCH_WAIT;
-                phaseTicks = 0;
-                return;
-            }
-            case LAUNCH_WAIT -> {
-                Rotations.turn(player, yawToTarget, 0.0f);
-                // yerdan uzilishi bilan uchamiz (cho'qqini kutmaymiz)
-                if (!player.isOnGround() && phaseTicks >= 2) {
-                    phase = Phase.FLY;
-                    phaseTicks = 0;
-                } else if (phaseTicks > 40) {
-                    stop(client, player, "§eX: wind charge sakratmadi.");
-                }
-                return;
-            }
-            case MACE_SWAPPED -> {
-                // sameTickSwap = OFF: mace oldingi tickda tanlangan, endi uramiz
-                client.interactionManager.attackEntity(player, target);
-                player.swingHand(Hand.MAIN_HAND);
-                phase = Phase.FINISH;
-                return;
-            }
-            default -> { }
-        }
-
-        if (player.isOnGround() && lunges > 0 && cfg.targetRequireAir) {
-            stop(client, player, "§eX: yerga tushdingiz.");
-            return;
-        }
-
-        double dist = eye.distanceTo(closestPoint(target, eye));
-        boolean inMaceRange = dist <= cfg.maceReach;
-
-        if (inMaceRange) {
-            boolean aimed = Rotations.turn(player, yawToTarget, Rotations.pitchTo(eye, center));
-            boolean looking = !ac.requireLookAt || looksAt(player, target, cfg.maceReach + 1.0);
-            if (!aimed || !looking) return;
-            int m = findMace(player);
-            if (m < 0) {
-                stop(client, player, "§cHotbar'da mace topilmadi.");
-                return;
-            }
-            select(player, m);
-            if (ac.sameTickSwap) {
-                // Bir tickda almashtirib uramiz: server hujumni cooldown reset bo'lishidan oldin hisoblaydi.
-                client.interactionManager.attackEntity(player, target);
-                player.swingHand(Hand.MAIN_HAND);
-                phase = Phase.FINISH;
-            } else {
-                phase = Phase.MACE_SWAPPED;
-            }
-            return;
-        }
-
-        // Uzoqda: pitch = 0 bo'lsa Lunge impulsi to'liq gorizontal bo'ladi.
-        float pitch = cfg.flattenPitch ? 0.0f : Rotations.pitchTo(eye, center);
-        boolean aimed = Rotations.turn(player, yawToTarget, pitch);
-
-        int s = findLungeSpear(player);
-        if (s < 0) {
-            stop(client, player, "§cHotbar'da Lunge enchantli (yaroqli) nayza topilmadi.");
-            return;
-        }
-        // nayzani faqat shu yerda (jab tickida) olamiz - cooldown yo'qolmaydi
-        if (aimed) swapAndLunge(client, player, s);
-    }
-
     // ------------------------------------------------------------ lunge
-    /** Cooldown to'lgan bo'lsa jab qiladi (Lunge shu jab'dan keyin ishga tushadi). */
-    private void tryLunge(MinecraftClient client, ClientPlayerEntity player) {
-        attackNow(client, player, true);
-    }
-
-    /**
-     * Jab qiladi (agar mumkin bo'lsa). withExtraDelay = true - oddiy rejim (extraDelayTicks/randomDelayMax
-     * kutiladi); false - fastSwitch rejimi: cooldown tekshiruvi baribir o'tadi, lekin qo'shimcha kutish yo'q
-     * (slot almashtirish trikining o'zi cooldown'ni chetlab o'tadi).
-     */
-    private boolean attackNow(MinecraftClient client, ClientPlayerEntity player, boolean withExtraDelay) {
+    /** Cooldown (va qo'shimcha kechikish) to'lgan bo'lsa jab qiladi - Lunge shu jab'dan ishga tushadi. */
+    private boolean attackNow(MinecraftClient client, ClientPlayerEntity player) {
         ItemStack stack = player.getMainHandStack();
         PiercingWeaponComponent piercing = stack.get(DataComponentTypes.PIERCING_WEAPON);
         if (piercing == null) return false;
@@ -507,13 +391,11 @@ public class LungeController {
             sinceReady = 0;
             return false;
         }
-        if (withExtraDelay) {
-            if (sinceReady == 0) {
-                int r = Config.get().ac().randomDelayMax;
-                nextExtraDelay = Config.get().extraDelayTicks + (r > 0 ? RNG.nextInt(r + 1) : 0);
-            }
-            if (sinceReady++ < nextExtraDelay) return false;
+        if (sinceReady == 0) {
+            int r = Config.get().ac().randomDelayMax;
+            nextExtraDelay = Config.get().extraDelayTicks + (r > 0 ? RNG.nextInt(r + 1) : 0);
         }
+        if (sinceReady++ < nextExtraDelay) return false;
         if (client.interactionManager.isFlyingLocked()) return false;
 
         client.interactionManager.attackWithPiercingWeapon(piercing);
@@ -559,13 +441,12 @@ public class LungeController {
             client.options.useKey.setPressed(false);
             eating = false;
         }
-        if (player != null) {
-            select(player, originalSlot);
-            if (msg != null) say(player, msg);
-        }
+        chase.releaseKeys(client);
+        if (msg != null) say(player, msg);
         mode = Mode.NONE;
-        target = null;
         toggled = false;
+        pending = linger = 0;
+        grip.release(client, player);
     }
 
     // ------------------------------------------------------------ HUD
@@ -586,8 +467,8 @@ public class LungeController {
         }
         sb.append(" §7| Ochlik: ").append(p.getHungerManager().getFoodLevel());
         if (mode == Mode.HOLD) sb.append(eating ? " §7| §6Yeyapti" : " §7| §aR ON");
-        if (mode == Mode.TARGET && target != null) {
-            sb.append(String.format(" §7| §cX: %s %.1fm", target.getName().getString(), p.distanceTo(target)));
+        if (mode == Mode.TARGET && chase.target() != null) {
+            sb.append(" §7| §cX: ").append(chase.target().getName().getString()).append(" §7").append(chase.status);
         }
         return sb.toString();
     }
@@ -608,19 +489,6 @@ public class LungeController {
 
     private void say(ClientPlayerEntity player, String msg) {
         player.sendMessage(Text.literal(msg), false);
-    }
-
-    private static boolean looksAt(ClientPlayerEntity p, LivingEntity t, double range) {
-        Vec3d eye = p.getEyePos();
-        Vec3d end = eye.add(p.getRotationVec(1.0f).multiply(range));
-        return t.getBoundingBox().expand(0.1).raycast(eye, end).isPresent();
-    }
-
-    private static Vec3d closestPoint(LivingEntity t, Vec3d from) {
-        var b = t.getBoundingBox();
-        return new Vec3d(MathHelper.clamp(from.x, b.minX, b.maxX),
-                MathHelper.clamp(from.y, b.minY, b.maxY),
-                MathHelper.clamp(from.z, b.minZ, b.maxZ));
     }
 
     private static boolean isFriend(LivingEntity e) {
@@ -658,13 +526,6 @@ public class LungeController {
         return best;
     }
 
-    private static int find(ClientPlayerEntity p, Item item) {
-        for (int i = 0; i < 9; i++) {
-            if (p.getInventory().getStack(i).isOf(item)) return i;
-        }
-        return -1;
-    }
-
     private static int enchantLevel(ItemStack s, String name) {
         for (RegistryEntry<Enchantment> e : s.getEnchantments().getEnchantments()) {
             if (e.getKey().map(k -> k.getValue().getPath().equals(name)).orElse(false)) {
@@ -690,18 +551,20 @@ public class LungeController {
         return best;
     }
 
-    /** Wind Burst > Breach > Density > oddiy mace. */
-    private int findMace(ClientPlayerEntity p) {
-        int best = -1, bestScore = 0;
-        for (int i = 0; i < 9; i++) {
-            ItemStack s = p.getInventory().getStack(i);
-            if (s.isOf(Items.MACE)) {
-                int score = enchantLevel(s, "wind_burst") > 0 ? 4
-                        : enchantLevel(s, "breach") > 0 ? 3
-                        : enchantLevel(s, "density") > 0 ? 2 : 1;
-                if (score > bestScore) { bestScore = score; best = i; }
-            }
-        }
-        return best;
+    /** Grip uchun: yaroqli Lunge nayza darajasi (0 = mos emas). */
+    static int lungeScore(ItemStack s) {
+        return s.contains(DataComponentTypes.PIERCING_WEAPON) && !lowDurability(s) ? enchantLevel(s, "lunge") : 0;
+    }
+
+    /** Nayza necha tickdan keyin jab'ga tayyor bo'ladi. */
+    int chargeTicks(ClientPlayerEntity p) {
+        if (Config.get().fastSwitch) return fastCd;
+        boolean held = p.getMainHandStack().contains(DataComponentTypes.PIERCING_WEAPON);
+        return held ? (int) Math.ceil((1 - p.getAttackCooldownProgress(0f)) * p.getAttackCooldownProgressPerTick()) : 24;
+    }
+
+    int lungeLevel(ClientPlayerEntity p) {
+        int s = findLungeSpear(p);
+        return s < 0 || hungerLow(p) || p.isTouchingWater() ? 0 : enchantLevel(p.getInventory().getStack(s), "lunge");
     }
 }

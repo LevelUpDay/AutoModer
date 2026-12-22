@@ -19,6 +19,7 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import uz.automace.AutoMaceClient;
 import uz.autotnt.AutoTntConfig;
+import uz.playerchase.PlayerChaseClient;
 import uz.spearlunger.InvHelper;
 
 import java.util.ArrayDeque;
@@ -49,7 +50,7 @@ public class ElytraController {
     public boolean onFirework(ClientPlayerEntity p, Hand hand) {
         ElytraConfig cfg = ElytraConfig.get();
         MinecraftClient c = MinecraftClient.getInstance();
-        if (uz.playerchase.PlayerChaseClient.CONTROLLER.busy()) return false;
+        if (PlayerChaseClient.CONTROLLER.busy() || uz.spearlunger.SpearLungerClient.CONTROLLER.targeting()) return false;
         if (!cfg.enabled || !p.getStackInHand(hand).isOf(Items.FIREWORK_ROCKET)) return false;
         if (p.isGliding() || p.isTouchingWater() || p.hasVehicle()) return false;
         if (!steps.isEmpty()) return true;
@@ -126,7 +127,7 @@ public class ElytraController {
             }
             return;
         }
-        if (!cfg.enabled || InvHelper.screenOpen(c) || uz.playerchase.PlayerChaseClient.CONTROLLER.busy()) return;
+        if (!cfg.enabled || InvHelper.screenOpen(c) || PlayerChaseClient.CONTROLLER.busy() || uz.spearlunger.SpearLungerClient.CONTROLLER.targeting()) return;
 
         ItemStack chest = p.getEquippedStack(EquipmentSlot.CHEST);
         if (p.isOnGround() || p.isTouchingWater()) unequippedThisFlight = false;

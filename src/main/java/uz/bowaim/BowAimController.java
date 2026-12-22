@@ -133,7 +133,7 @@ public class BowAimController {
 
     /** Rail/minecart ishlari yoki boshqa modul kamerani boshqaryapti - aralashmaymiz. */
     private static boolean othersBusy(MinecraftClient c) {
-        if (AutoTntClient.CONTROLLER.busy() || PlayerChaseClient.CONTROLLER.busy()) return true;
+        if (AutoTntClient.CONTROLLER.busy() || PlayerChaseClient.CONTROLLER.busy() || uz.spearlunger.SpearLungerClient.CONTROLLER.targeting()) return true;
         HitResult h = c.crosshairTarget;
         if (h instanceof EntityHitResult e) return e.getEntity() instanceof AbstractMinecartEntity;
         return h instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK

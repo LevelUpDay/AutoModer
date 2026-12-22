@@ -5,6 +5,8 @@
   `uz.cheststealer` (Chest Stealer), `uz.autovault` (Auto Vault — vault'da tanlangan item ko'ringanda kalit tiqish), `uz.nametags` (Nametags+ — yurakcha, zirh/qo'l, nik; yerdagi tanlangan itemlar nomi), `uz.autoclutch` (Auto Clutch), `uz.autopvp` (Auto PvP — to'liq avtomatik jang: yerda qilich/bolta/nayza/mace, elytra bilan uchib-sho'ng'ish, ovqat va totem o'zi; eski "Elytra PvP" shu modulga birlashtirilgan), `uz.norender` (NoRender — olov/tuman/qorayish/yomg'ir/zarrachalar; olov bloki `FireModel` orqali kichrayadi), `uz.pearltracker` (Pearl Tracker), `uz.pearlboost` (Pearl Boost), `uz.automace` (Auto Mace — tushayotganda kombo: spear → qilich/bolta → mace; eski "Fall Combo" shu modulga birlashtirilgan), `uz.crystalhud` (Crystal HUD); elytra/firework yordamchilari `uz.spearlunger.ElytraHelper`.
   Kamerani silliq (kadrma-kadr) burish: `uz.spearlunger.SmoothLook`; nishon t tickdan keyin qayerda bo'lishi (ping bilan): `uz.spearlunger.TargetMotion`.
   `uz.playerchase` (Player Chase — yoqilsa o'yinchiga yetib boradi: elytra + mace yoki oldindan hisoblangan pearl, keyin o'zi o'chadi).
+  `uz.quickclick` (Quick Click — qo'ldagi narsa + o'ng/chap tugma = boshqa narsa; yangi bog'lash faqat `Bind.ALL` jadvaliga qo'shiladi).
+  Narsani odamdek qo'lga olish (hotbar yoki E, kutish, joyiga qaytarish): `uz.spearlunger.Grip`; X nishonga lunge: `uz.spearlunger.LungeTarget`.
   ClickGUI bo'limlari: PvP, Movement, Render (Client guruhi Render ichida).
   Inventar <-> hotbar almashtirish faqat `uz.spearlunger.InvHelper.swap` orqali (inventarni ochib-yopadi).
   Dunyo nuqtasini ekranga o'tkazish: `uz.spearlunger.Projector` (haqiqiy render matritsasi).

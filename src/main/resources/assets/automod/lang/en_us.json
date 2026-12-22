@@ -23,6 +23,8 @@
   "key.aimassist.toggle": "Aim Assist on/off",
   "key.category.bowaim.main": "Bow Aim",
   "key.bowaim.toggle": "Bow Aim on/off",
+  "key.category.quickclick.main": "Quick Click",
+  "key.quickclick.toggle": "Quick Click on/off",
   "key.category.fastplace.main": "Fast Place",
   "key.fastplace.toggle": "Fast Place on/off",
   "key.category.cheststealer.main": "Chest Stealer",

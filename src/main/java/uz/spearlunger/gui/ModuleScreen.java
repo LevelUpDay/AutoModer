@@ -45,6 +45,15 @@ public class ModuleScreen extends Screen {
         if (bindNow) listening = module.toggleKey();
     }
 
+    private static String notice = null;
+    private static long noticeUntil = 0;
+
+    /** Ekran tepasida qisqa xabar (masalan "Ender pearl o'rniga Wind charge yoqildi"). */
+    public static void notice(String text) {
+        notice = text;
+        noticeUntil = System.currentTimeMillis() + 3000;
+    }
+
     private int left() { return (width - W) / 2; }
 
     private int top() { return Math.max(10, height / 2 - 130); }
@@ -110,6 +119,13 @@ public class ModuleScreen extends Screen {
             int barH = Math.max(12, trackH * trackH / (trackH + maxScroll));
             int barY = bodyTop + (int) ((trackH - barH) * (scroll / maxScroll));
             ctx.fill(x + W - 2, barY, x + W, barY + barH, Theme.accent(0xAA));
+        }
+
+        if (notice != null && System.currentTimeMillis() < noticeUntil) {
+            int nw = textRenderer.getWidth(notice) + 12, nx = (width - nw) / 2, ny = bodyBottom - 20;
+            ctx.fill(nx - 1, ny - 1, nx + nw + 1, ny + 15, accent);
+            ctx.fill(nx, ny, nx + nw, ny + 14, 0xF0141418);
+            ctx.drawTextWithShadow(textRenderer, notice, nx + 6, ny + 3, Theme.TEXT);
         }
 
         String hint;

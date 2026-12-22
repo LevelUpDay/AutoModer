@@ -23,6 +23,8 @@
   "key.aimassist.toggle": "Aim Assist yoqish/o'chirish",
   "key.category.bowaim.main": "Bow Aim",
   "key.bowaim.toggle": "Bow Aim yoqish/o'chirish",
+  "key.category.quickclick.main": "Quick Click",
+  "key.quickclick.toggle": "Quick Click yoqish/o'chirish",
   "key.category.fastplace.main": "Fast Place",
   "key.fastplace.toggle": "Fast Place yoqish/o'chirish",
   "key.category.cheststealer.main": "Chest Stealer",

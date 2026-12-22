@@ -25,6 +25,7 @@ import net.minecraft.world.RaycastContext;
 import uz.autoclutch.AutoClutchClient;
 import uz.autotnt.AutoTntConfig;
 import uz.spearlunger.Config;
+import uz.playerchase.PlayerChaseClient;
 import uz.spearlunger.InvHelper;
 import uz.spearlunger.Rotations;
 
@@ -117,7 +118,7 @@ public class MaceController {
             MaceConfig.save();
             p.sendMessage(Text.literal(cfg.enabled ? "§aAuto Mace: ON" : "§cAuto Mace: OFF"), true);
         }
-        if (InvHelper.screenOpen(c) || uz.playerchase.PlayerChaseClient.CONTROLLER.busy()) {   // Player Chase mace'ni o'zi uradi
+        if (InvHelper.screenOpen(c) || PlayerChaseClient.CONTROLLER.busy() || uz.spearlunger.SpearLungerClient.CONTROLLER.targeting()) {   // Player Chase mace'ni o'zi uradi
             releaseUse(c);
             return;
         }

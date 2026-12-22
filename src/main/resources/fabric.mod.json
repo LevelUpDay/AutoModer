@@ -30,7 +30,8 @@
       "uz.crystalhud.CrystalHudClient",
       "uz.playerchase.PlayerChaseClient",
       "uz.aimassist.AimAssistClient",
-      "uz.autovault.AutoVaultClient"
+      "uz.autovault.AutoVaultClient",
+      "uz.quickclick.QuickClickClient"
     ]
   },
   "mixins": [

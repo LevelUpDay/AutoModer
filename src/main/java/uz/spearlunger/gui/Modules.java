@@ -39,6 +39,9 @@ import uz.pearltracker.PearlTrackerClient;
 import uz.pearltracker.PearlTrackerConfig;
 import uz.playerchase.PlayerChaseClient;
 import uz.playerchase.PlayerChaseConfig;
+import uz.quickclick.Bind;
+import uz.quickclick.QuickClickClient;
+import uz.quickclick.QuickClickConfig;
 import uz.spearlunger.Config;
 import uz.spearlunger.SpearLungerClient;
 
@@ -157,6 +160,7 @@ public final class Modules {
         PlayerChaseConfig.save();
         AimAssistConfig.save();
         VaultConfig.save();
+        QuickClickConfig.save();
     }
 
     private static List<Module> build() {
@@ -170,15 +174,17 @@ public final class Modules {
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", SpearLungerClient.keyToggle),
                     key("Auto Lunge", "Bosib turing (yoki bir bosib yoqing) - avto jab", SpearLungerClient.keyHold),
                     key("Nishonga lunge", "Eng yaqin o'yinchiga uchib mace bilan uradi", SpearLungerClient.keyTarget),
-                    choice("R rejimi", "Avto: bir bossangiz yoqiladi (yana bossangiz o'chadi), bosib tursangiz qo'yib yuborguncha",
-                            new String[] {"Avto", "Bosib turish", "Bosib yoqish"},
+                    choice("R rejimi", "Bosib turish: qo'yib yuborsangiz to'xtaydi. Bitta bosish: bitta lunge. "
+                            + "Bosib yoqish: bossangiz yonadi, yana bossangiz o'chadi",
+                            new String[] {"Bosib turish", "Bitta bosish - bitta", "Bosib yoqish"},
                             () -> Math.floorMod(c.rMode, 3), v -> c.rMode = v),
                     group("Lunge"),
-                    bool("Tez almashtirish (cooldown skip)", "1 nayza: cooldown kutilmaydi - har tickda lunge "
-                            + "(hotbar'da bo'sh slot kerak). Diqqat: bir tickda almashtiradi - \"Odamdek hotbar\" bunga ta'sir qilmaydi, ban xavfi bor",
-                            () -> c.fastSwitch, v -> c.fastSwitch = v),
-                    bool("2 nayza bilan", "Tez almashtirish yoqilganda: 2-chi Lunge nayza bo'lsa har tickda "
-                            + "ikkalasi bilan jab - 2 barobar tez uchish", () -> c.dualSpear, v -> c.dualSpear = v),
+                    bool("Tez almashtirish (cooldown skip)", "Cooldown kutilmaydi (hotbar'da bo'sh slot kerak). "
+                            + "Nayza va jab bir tickda ketadi - ban xavfi bor", () -> c.fastSwitch, v -> c.fastSwitch = v),
+                    num("Tez almashtirish oralig'i", "Tez almashtirishda har bir lunge orasi", 2, 20,
+                            () -> c.fastGap, v -> c.fastGap = v, v -> (v / 20.0) + " sek"),
+                    bool("2 nayza bilan", "Tez almashtirishda ikkita Lunge nayzani navbat bilan ishlatadi",
+                            () -> c.dualSpear, v -> c.dualSpear = v),
                     num("Qo'shimcha kechikish", "Cooldown to'lgach yana kutish (Tez almashtirish OFF bo'lsa)", 0, 40,
                             () -> c.extraDelayTicks, v -> c.extraDelayTicks = v, v -> v + " tick"),
                     num("Min ochlik", "Ochlik shundan kam bo'lsa lunge qilmaydi", 0, 20,
@@ -193,12 +199,10 @@ public final class Modules {
                     choice("Nishon tanlash", "Qaysi o'yinchini tanlash", new String[] {"Eng yaqin", "Qarash bo'yicha"},
                             () -> Math.floorMod(c.targetSelect, 2), v -> c.targetSelect = v),
                     bool("Moblar ham", "Dushman moblarni ham nishonga olish", () -> c.targetMobs, v -> c.targetMobs = v),
-                    bool("Faqat havoda", "Mace uchun tushish masofasi kerak", () -> c.targetRequireAir,
-                            v -> c.targetRequireAir = v),
-                    bool("Wind charge", "Yerda bo'lsangiz wind charge bilan sakraydi", () -> c.windChargeJump,
+                    bool("Wind charge", "Yaqinlashgach wind charge bilan ko'tarilib, ustidan mace bilan uradi", () -> c.windChargeJump,
                             v -> c.windChargeJump = v),
-                    bool("Gorizontal qarash", "Lunge impulsi faqat gorizontal - pitch 0 qiladi", () -> c.flattenPitch,
-                            v -> c.flattenPitch = v),
+                    num("Kamera tezligi", "Kichik - silliqroq va sekinroq burilish", 6, 40, () -> c.targetTurnSpeed,
+                            v -> c.targetTurnSpeed = v, v -> v + "°/tick"),
                     num("Gorizontal masofa", "Nishon qidirish (blok)", 5, 200,
                             () -> c.rangeHorizontal, v -> c.rangeHorizontal = v),
                     num("Vertikal masofa", "Nishon qidirish (blok)", 5, 400, () -> c.rangeVertical, v -> c.rangeVertical = v),
@@ -206,6 +210,28 @@ public final class Modules {
                             v -> c.maceReach = v / 10.0, v -> (v / 10.0) + " blok"),
                     num("Vaqt limiti", "X eng ko'pi bilan shuncha ishlaydi", 40, 600,
                             () -> c.targetTimeoutTicks, v -> c.targetTimeoutTicks = v, v -> v + " tick"));
+        }));
+
+        l.add(new Module("Quick Click", "Qo'ldagi narsaga qarab o'ng/chap tugma boshqa narsani ishlatadi (qilich + o'ng = pearl)",
+                Module.Category.PVP, () -> QuickClickConfig.get().enabled, v -> QuickClickConfig.get().enabled = v, () -> {
+            QuickClickConfig c = QuickClickConfig.get();
+            List<Setting> list = new ArrayList<>(List.of(
+                    key(Setting.TOGGLE_KEY, "Bosing va harf tanlang", QuickClickClient.keyToggle),
+                    num("Ishlatish kechikishi", "Narsa qo'lga olingach shuncha kutib ishlatadi", 1, 8,
+                            () -> c.useDelay, v -> c.useDelay = v, v -> v + " tick"),
+                    num("Qaytish kechikishi", "Ishlatgach shuncha kutib avvalgi slotga qaytadi", 1, 10,
+                            () -> c.returnDelay, v -> c.returnDelay = v, v -> v + " tick"),
+                    bool("Xabarlar", "Yoqilganda nima o'rniga yoqilgani ekranda chiqadi", () -> c.notices, v -> c.notices = v)));
+            Bind.Held last = null;
+            for (Bind b : Bind.ALL) {
+                if (b.held() != last) list.add(group(b.held().title));
+                last = b.held();
+                list.add(bool(b.title(), b.act().desc, () -> c.has(b), v -> {
+                    String msg = c.set(b, v);
+                    if (c.notices) ModuleScreen.notice(msg);
+                }));
+            }
+            return list;
         }));
 
         l.add(new Module("Auto PvP", "K bilan yoqing: eng yaqin dushman bilan to'liq avtomatik jang - hotbar/inventarda "
@@ -988,8 +1014,6 @@ public final class Modules {
                     group("Mace"),
                     bool("Qarab urish", "Mace faqat nishonga qarab turganda uradi", () -> ac.requireLookAt,
                             v -> ac.requireLookAt = v),
-                    bool("1 tick swap", "Almashtirish va urish bir tickda (OFF - zarba kuchsiz)", () -> ac.sameTickSwap,
-                            v -> ac.sameTickSwap = v),
                     group("Hotbar"),
                     bool("Odamdek hotbar (ban'dan himoya)", "Hamma modullar: avval hotbar'dan tanlaydi, keyingi tickda "
                             + "ishlatadi - slot almashtirish va ishlatish hech qachon bir tickda emas", () -> ac.humanHotbar,

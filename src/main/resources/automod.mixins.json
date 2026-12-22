@@ -6,6 +6,7 @@
   "client": [
     "HandledScreenAccessor",
     "MinecraftClientAccessor",
+    "MinecraftClientMixin",
     "EntityStatusMixin",
     "OverlayRendererMixin",
     "GameRendererMixin",
