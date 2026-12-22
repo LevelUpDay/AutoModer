@@ -29,6 +29,7 @@ import uz.spearlunger.ElytraHelper;
 import uz.spearlunger.InvHelper;
 import uz.spearlunger.PearlHelper;
 import uz.spearlunger.Rotations;
+import uz.spearlunger.SmoothLook;
 
 /**
  * Auto PvP: tugma bilan yoqiladi, o'chirguningizcha eng yaqin dushman bilan o'zi to'liq jang qiladi - hotbar va
@@ -45,6 +46,8 @@ public class PvpController {
     private Vec3d lastTargetPos = null, tvel = Vec3d.ZERO, pearlFrom = null;
     private int phaseTicks = 0, fwCd = 0, hitCd = 0, flyBan = 0, pearlCooldown = 0, eatCount = -1;
     private boolean windTakeoff = false, hitThisFall = false;
+    /** Tushib urish quroli necha tickdan beri qo'lda. */
+    private int strikeHeld = 0;
     private String status = "", last = null;
 
     public void tick(MinecraftClient c) {
@@ -146,19 +149,15 @@ public class PvpController {
         // ---- tushayotganda mace (tabiiy sakrash/yiqilishda ham) ----
         int mace = cfg.mace ? maceSlot(p, t) : -1;
         if (mace >= 0 && !grounded && p.fallDistance >= cfg.maceMinFall && p.getVelocity().y < 0
-                && reachDist <= reach + 0.3) {
-            if (Rotations.turn(p, Rotations.yawTo(eye, center), Rotations.pitchTo(eye, center))) {
-                InvHelper.select(p, mace);
-                c.interactionManager.attackEntity(p, t);
-                p.swingHand(Hand.MAIN_HAND);
-                status = "mace";
-            }
+                && reachDist <= reach + 3) {
+            if (hitCd == 0 && fallStrike(c, p, t, cfg)) hitCd = 4;
+            status = "mace";
             return;
         }
 
         // ---- reach ichida: barqaror yaqin jang ----
         if (cfg.melee && reachDist <= reach) {
-            meleeFight(c, p, t, cfg, false, user);
+            meleeFight(c, p, t, cfg);
             return;
         }
 
@@ -321,7 +320,6 @@ public class PvpController {
                 ElytraHelper.unequipElytra(c, p);
                 hitThisFall = false;
                 set(Phase.FALL_HIT);
-                if (inReach(p, t, cfg)) meleeFight(c, p, t, cfg, true, false);
                 return;
             }
         }
@@ -343,8 +341,7 @@ public class PvpController {
             if (!p.isOnGround() && horizontal(p.getEntityPos(), t.getEntityPos()) > 0.8) press(c.options.forwardKey);
         }
         boolean falling = p.getVelocity().y < 0 && (p.fallDistance >= 1.5 || phaseTicks > 3);
-        if (!hitThisFall && hitCd == 0 && falling && inReach(p, t, cfg)) {
-            meleeFight(c, p, t, cfg, true, user);
+        if (!hitThisFall && hitCd == 0 && falling && fallStrike(c, p, t, cfg)) {
             hitThisFall = true;
             hitCd = 4;
         }
@@ -364,51 +361,40 @@ public class PvpController {
     }
 
     /**
-     * Yaqin jang zarbasi. diving=false (GROUND, barqaror): nayza jab (tayyor bo'lsa, qalqon bo'lmasa) yoki navbat
-     * bilan to'g'ri qurolni tanlab (bir tick kutib) cooldown to'lganda uradi. diving=true (FALL_HIT/sho'ng'ishdan
-     * keyin, bir martalik imkoniyat): qalqon bo'lsa bolta bilan stun slam, keyin (yoki aks holda) darhol
-     * nayza/mace/qilich/bolta bilan bir tickda tanlab-urib yuboradi.
+     * Tushayotganda bitta zarba: qurol oldindan qo'lga olinadi (kamida 2 tick ko'rinib turadi), nishonga haqiqatan
+     * qaralganda uradi. Qalqon bo'lsa avval bolta, keyin mace. true = asosiy zarba urildi.
      */
-    private void meleeFight(MinecraftClient c, ClientPlayerEntity p, LivingEntity t, PvpConfig cfg, boolean diving,
-                            boolean user) {
+    private boolean fallStrike(MinecraftClient c, ClientPlayerEntity p, LivingEntity t, PvpConfig cfg) {
+        int axe = find(p, "_axe");
+        boolean stun = cfg.stunSlam && t.isBlocking() && axe >= 0;
+        int w = stun ? axe : cfg.mace ? maceSlot(p, t) : -1;
+        if (w < 0) w = find(p, "_sword");
+        if (w < 0) w = axe;
+        if (w < 0) w = maceSlot(p, t);
+        if (w < 0) return false;
+        Vec3d eye = p.getEyePos(), center = t.getBoundingBox().getCenter();
+        SmoothLook.towards(p, Rotations.yawTo(eye, center), Rotations.pitchTo(eye, center), 45f);
+        if (p.getInventory().getSelectedSlot() != w) {
+            InvHelper.select(p, w);
+            strikeHeld = 0;
+            return false;
+        }
+        if (++strikeHeld < 2 || !inReach(p, t, cfg)) return false;
+        var box = t.getBoundingBox().expand(t.getTargetingMargin());
+        if (!box.contains(eye) && box.raycast(eye, eye.add(p.getRotationVector().multiply(4))).isEmpty()) return false;
+        c.interactionManager.attackEntity(p, t);
+        p.swingHand(Hand.MAIN_HAND);
+        last = String.format("%s %.1f", stun ? "bolta (qalqon)" : p.getMainHandStack().isOf(Items.MACE) ? "mace" : "zarba",
+                p.fallDistance);
+        return !stun;
+    }
+
+    /** Yerdagi jang: nayza jab (tayyor bo'lsa, qalqon bo'lmasa) yoki qurolni tanlab, cooldown to'lganda uradi. */
+    private void meleeFight(MinecraftClient c, ClientPlayerEntity p, LivingEntity t, PvpConfig cfg) {
         Vec3d eye = p.getEyePos(), center = t.getBoundingBox().getCenter();
         boolean shieldUp = t.isBlocking();
         int axe = find(p, "_axe");
         int spear = spearSlot(p);
-
-        if (diving) {
-            float oy = p.getYaw(), op = p.getPitch();
-            Rotations.sendLook(p, Rotations.yawTo(eye, center), Rotations.pitchTo(eye, center));
-            boolean slam = false;
-            if (cfg.stunSlam && shieldUp && axe >= 0) {
-                InvHelper.select(p, axe);
-                c.interactionManager.attackEntity(p, t);
-                p.swingHand(Hand.MAIN_HAND);
-                slam = true;
-                shieldUp = false;   // bolta zarbasi qalqonni sindiradi
-            }
-            if (cfg.spearMelee && !slam && !shieldUp && spear >= 0 && lungeReady(c, p, cfg)) {
-                InvHelper.select(p, spear);
-                c.interactionManager.attackWithPiercingWeapon(p.getMainHandStack().get(DataComponentTypes.PIERCING_WEAPON));
-                p.swingHand(Hand.MAIN_HAND);
-                last = "nayza jab";
-            } else {
-                int w = cfg.mace && p.fallDistance >= 1.5 ? maceSlot(p, t) : -1;
-                if (w < 0) w = find(p, "_sword");
-                if (w < 0) w = axe;
-                if (w < 0) w = maceSlot(p, t);
-                if (w >= 0) InvHelper.select(p, w);
-                c.interactionManager.attackEntity(p, t);
-                p.swingHand(Hand.MAIN_HAND);
-                last = String.format("%s%s %.1f", slam ? "stun slam, " : "",
-                        p.getMainHandStack().isOf(Items.MACE) ? "mace" : "zarba", p.fallDistance);
-            }
-            if (user) {
-                p.setYaw(oy);
-                p.setPitch(op);
-            }
-            return;
-        }
 
         boolean aimed = Rotations.turn(p, Rotations.yawTo(eye, center), Rotations.pitchTo(eye, center));
         if (cfg.spearMelee && spear >= 0 && !shieldUp) {

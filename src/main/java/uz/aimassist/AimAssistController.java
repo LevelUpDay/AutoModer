@@ -98,7 +98,7 @@ public class AimAssistController {
         lastSlot = slot;
 
         if (!cfg.enabled || c.currentScreen != null || p.isSpectator() || !p.isAlive() || p.isGliding() || aimingItem(p)
-                || PlayerChaseClient.CONTROLLER.busy() || uz.spearlunger.SpearLungerClient.CONTROLLER.targeting()
+                || PlayerChaseClient.CONTROLLER.busy() || uz.autotrident.AutoTridentClient.CONTROLLER.busy() || uz.spearlunger.SpearLungerClient.CONTROLLER.targeting()
                 || AutoMaceClient.CONTROLLER.busy() || AutoClutchClient.CONTROLLER.busy()
                 || (cfg.weaponOnly && !isWeapon(p.getMainHandStack()) && axeSlot < 0)) {
             reset(p);

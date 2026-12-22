@@ -28,6 +28,7 @@ import uz.spearlunger.Config;
 import uz.playerchase.PlayerChaseClient;
 import uz.spearlunger.InvHelper;
 import uz.spearlunger.Rotations;
+import uz.spearlunger.SmoothLook;
 
 /**
  * Auto Mace: tepadan dushman ustiga tushayotganda (minFall+) kombinatsiya:
@@ -41,7 +42,9 @@ public class MaceController {
     /** Nishonga shuncha tick qolganda kombo boshlanadi (undan oldin kamera va slotga tegmaymiz). */
     private static final int START_TICKS = 30;
     /** Mace uchun: tanlash + zarba. */
-    private static final int MACE_TICKS = 2;
+    private static final int MACE_TICKS = 3;
+    /** Qurol urishdan oldin kamida shuncha tick qo'lda ko'rinib turadi. */
+    private static final int HOLD_TICKS = 2;
 
     private enum Weapon { SPEAR, SWORD, AXE, MACE }
 
@@ -73,33 +76,40 @@ public class MaceController {
         armedTarget = target;
         armedTicks = ticks;
         cooldown = 0;
+        heldSlot = -1;
     }
 
-    /** Darhol (shu tickda) urishga urinadi: nishon masofada bo'lsa mace'ga o'tib uradi. Urilsa true. */
-    public boolean hitNow(MinecraftClient c, ClientPlayerEntity p, LivingEntity target) {
-        MaceConfig cfg = MaceConfig.get();
-        if (!cfg.enabled || target == null || !target.isAlive()) return false;
-        Vec3d eye = p.getEyePos();
-        if (eye.distanceTo(closest(target, eye)) > cfg.reachTenths / 10.0) return false;
-        int original = p.getInventory().getSelectedSlot();
-        int mace = mace(p, target, cfg);
-        if (mace < 0) return false;
-        Vec3d center = target.getBoundingBox().getCenter();
-        Rotations.sendLook(p, Rotations.yawTo(eye, center), Rotations.pitchTo(eye, center));
-        InvHelper.select(p, mace);
-        c.interactionManager.attackEntity(p, target);
-        p.swingHand(Hand.MAIN_HAND);
-        last = String.format("%s %.1f blok (elytra)", target.getName().getString(), p.fallDistance);
-        cooldown = Math.max(1, cfg.delay);
-        armedTarget = null;
-        if (cfg.after == 1 && mace != original) {
-            if (cfg.returnDelay <= 0) InvHelper.select(p, original);
-            else {
+    /** Zarba buyurilgan (elytra yechilgan yoki Riptide'dan keyin): mace'ni oldin qo'lga oladi, keyin nishonga qarab uradi. */
+    private void armedHit(MinecraftClient c, ClientPlayerEntity p, MaceConfig cfg) {
+        LivingEntity t = armedTarget;
+        int slot = mace(p, t, cfg);
+        boolean passed = p.getY() < t.getY() - 1.5;
+        if (--armedTicks < 0 || p.isOnGround() || p.isTouchingWater() || !t.isAlive() || t.isRemoved() || slot < 0 || passed) {
+            armedTarget = null;
+            if (heldSlot >= 0 && p.getInventory().getSelectedSlot() == heldSlot && heldSlot != original) {
                 returnSlot = original;
-                returnIn = cfg.returnDelay;
+                returnIn = Math.max(1, cfg.returnDelay);
             }
+            heldSlot = -1;
+            return;
         }
-        return true;
+        if (c.currentScreen != null) return;
+        if (slot != heldSlot || p.getInventory().getSelectedSlot() != slot) {
+            if (heldSlot < 0) original = p.getInventory().getSelectedSlot();
+            InvHelper.select(p, slot);
+            heldSlot = slot;
+            heldTicks = 0;
+        } else heldTicks++;
+        aimAt(p, t);
+        double reach = cfg.reachTenths / 10.0;
+        if (heldTicks < HOLD_TICKS || cooldown > 0 || p.isUsingItem() || !lookingAt(p, t, reach)
+                || p.getEyePos().distanceTo(closest(t, p.getEyePos())) > reach
+                || cfg.timing == 0 && !lastChance(c.world, p, t, reach)) return;
+        c.interactionManager.attackEntity(p, t);
+        p.swingHand(Hand.MAIN_HAND);
+        last = String.format("%s %.1f blok", t.getName().getString(), p.fallDistance);
+        cooldown = Math.max(1, cfg.delay);
+        armedTicks = 0;   // keyingi tickda eski slotga qaytish boshlanadi
     }
 
     public void tick(MinecraftClient c) {
@@ -132,20 +142,13 @@ public class MaceController {
             borrowed = null;
         }
         if (cooldown > 0) cooldown--;
+        if (armedTarget != null && !p.isSpectator()) {   // boshqa modul buyurgan - Auto Mace o'chiq bo'lsa ham
+            armedHit(c, p, cfg);
+            return;
+        }
         if (!cfg.enabled || p.isSpectator()) {
             if (target != null) finish(c, p, cfg);
             return;
-        }
-        // elytra yechilgandan keyin: min tushish kutilmaydi, masofaga kirishi bilan uramiz
-        if (armedTarget != null) {
-            if (--armedTicks < 0 || p.isOnGround() || !armedTarget.isAlive()) armedTarget = null;
-            else if (cooldown == 0) {
-                Vec3d eye = p.getEyePos();
-                Vec3d center = armedTarget.getBoundingBox().getCenter();
-                Rotations.turn(p, Rotations.yawTo(eye, center), Rotations.pitchTo(eye, center), 30);
-                hitNow(c, p, armedTarget);
-                return;
-            }
         }
         if (target == null) {
             if (cooldown == 0 && canStart(p, cfg)) start(c, p, cfg);
@@ -218,16 +221,16 @@ public class MaceController {
             InvHelper.select(p, slot);
             heldSlot = slot;
             heldTicks = 0;
-            return;   // urish - eng tezi keyingi tickda
+            return;
         }
         heldTicks++;
         if (w == Weapon.SPEAR) {
             charge(c, p);
             return;
         }
-        if (f.reachIn > 0 || p.isUsingItem()) return;
+        if (heldTicks < HOLD_TICKS || f.reachIn > 0 || p.isUsingItem()) return;
         if (w == Weapon.MACE && cfg.timing == 0 && !lastChance(c.world, p, target, reach)) return;
-        if ((cfg.requireCrosshair || Config.get().ac().requireLookAt) && !lookingAt(p, target, reach)) return;
+        if (!lookingAt(p, target, reach)) return;
         c.interactionManager.attackEntity(p, target);
         p.swingHand(Hand.MAIN_HAND);
         hitDone = true;
@@ -267,7 +270,7 @@ public class MaceController {
         }
         if (cfg.useSword && !swordDone && !axeDone && sword(p) >= 0) {
             boolean held = heldSlot == sword(p) && p.getInventory().getSelectedSlot() == heldSlot;
-            int hitAt = Math.max(f.reachIn, held ? 0 : 1);
+            int hitAt = Math.max(f.reachIn, held ? Math.max(0, HOLD_TICKS - heldTicks - 1) : HOLD_TICKS);
             if (!hasMace ? hitAt <= f.lastIn : hitAt + MACE_TICKS <= f.lastIn) return Weapon.SWORD;
         }
         return hasMace ? Weapon.MACE : null;
@@ -333,8 +336,12 @@ public class MaceController {
     }
 
     private void aim(ClientPlayerEntity p) {
-        Vec3d eye = p.getEyePos(), center = target.getBoundingBox().getCenter();
-        Rotations.turn(p, Rotations.yawTo(eye, center), Rotations.pitchTo(eye, center), 1.0f);
+        aimAt(p, target);
+    }
+
+    private static void aimAt(ClientPlayerEntity p, LivingEntity t) {
+        Vec3d eye = p.getEyePos(), center = t.getBoundingBox().getCenter();
+        SmoothLook.towards(p, Rotations.yawTo(eye, center), Rotations.pitchTo(eye, center), 45f);
     }
 
     private static boolean lookingAt(ClientPlayerEntity p, LivingEntity t, double reach) {

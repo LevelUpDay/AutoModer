@@ -248,8 +248,7 @@ public class ElytraController {
             InvHelper.quickMove(c, p, 6);   // zirh sloti 6 = ko'krak
         }
         InvHelper.select(p, mace >= 0 ? mace : original);
-        // yechilishi bilan: masofada bo'lsa shu tickda mace bilan uramiz, bo'lmasa Auto Mace keyingi ticklarda darhol uradi
-        if (!AutoMaceClient.CONTROLLER.hitNow(c, p, enemy)) AutoMaceClient.CONTROLLER.arm(enemy, 40);
+        AutoMaceClient.CONTROLLER.arm(enemy, 40);   // mace qo'lda, masofaga kirishi bilan Auto Mace uradi
         say(p, "§cAuto Elytra: " + enemy.getName().getString() + " - elytra yechildi");
         return true;
     }

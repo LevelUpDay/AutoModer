@@ -22,6 +22,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import uz.autotnt.AutoTntClient;
+import uz.autotrident.AutoTridentClient;
 import uz.autotnt.AutoTntConfig;
 import uz.playerchase.PlayerChaseClient;
 import uz.spearlunger.SmoothLook;
@@ -133,7 +134,7 @@ public class BowAimController {
 
     /** Rail/minecart ishlari yoki boshqa modul kamerani boshqaryapti - aralashmaymiz. */
     private static boolean othersBusy(MinecraftClient c) {
-        if (AutoTntClient.CONTROLLER.busy() || PlayerChaseClient.CONTROLLER.busy() || uz.spearlunger.SpearLungerClient.CONTROLLER.targeting()) return true;
+        if (AutoTntClient.CONTROLLER.busy() || PlayerChaseClient.CONTROLLER.busy() || AutoTridentClient.CONTROLLER.busy() || uz.spearlunger.SpearLungerClient.CONTROLLER.targeting()) return true;
         HitResult h = c.crosshairTarget;
         if (h instanceof EntityHitResult e) return e.getEntity() instanceof AbstractMinecartEntity;
         return h instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK
@@ -199,6 +200,11 @@ public class BowAimController {
     }
 
     // ------------------------------------------------------------ ballistika
+    /** Auto Trident uchun: hozir otilsa nishonga tegadigan {yaw, pitch} yoki null. */
+    public float[] tridentAim(MinecraftClient c, ClientPlayerEntity p, LivingEntity e) {
+        return solve(c, p, e, p.getEyePos(), new Ballistics(2.5, 0.05, 0.99), BowAimConfig.get());
+    }
+
     /** {yaw, pitch}: nishon o'q yetib borguncha qayerda bo'lishini bir necha marta aniqlashtiradi. */
     private float[] solve(MinecraftClient c, ClientPlayerEntity p, LivingEntity e, Vec3d eye, Ballistics b, BowAimConfig cfg) {
         Vec3d start = eye.add(0, -0.1, 0);

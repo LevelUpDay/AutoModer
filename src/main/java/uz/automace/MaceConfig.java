@@ -16,7 +16,7 @@ public class MaceConfig {
     /** Urgandan keyin: 0 = mace'da qoladi, 1 = eski slotga qaytadi. */
     public int after = 1;
     /** Eski slotga qaytishdan oldin kutish (tick). */
-    public int returnDelay = 3;
+    public int returnDelay = 8;
     /** Shu tushishdan (blok) keyin uradi. */
     public int minFall = 2;
     /** Urish masofasi (0.1 blok). */
@@ -65,6 +65,8 @@ public class MaceConfig {
                 instance.version = 1;
                 if (instance.returnDelay == 0) instance.returnDelay = 3;
             }
+            if (instance.version < 3 && instance.returnDelay < 8) instance.returnDelay = 8;   // mace qo'lda ko'rinsin
+            instance.version = 3;
             save();
         } catch (Exception e) {
             e.printStackTrace();

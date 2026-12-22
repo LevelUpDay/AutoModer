@@ -71,6 +71,21 @@ public final class SmoothLook {
         idle = 0;
     }
 
+    /** Shu tick oxirida aynan (yaw, pitch) bo'ladi (maxTurn yetsa) - aniq vaqtda bosish kerak bo'lgan ishlar uchun. */
+    public static void exact(ClientPlayerEntity p, float yaw, float pitch, float maxTurn) {
+        float dy = MathHelper.wrapDegrees(yaw - p.getYaw()), dp = MathHelper.clamp(pitch, -90f, 90f) - p.getPitch();
+        float len = (float) Math.hypot(dy, dp), k = len > maxTurn ? maxTurn / len : 1;
+        goalYaw = yaw;
+        goalPitch = pitch;
+        stepYaw = dy * k;
+        stepPitch = dp * k;
+        doneYaw = donePitch = 0;
+        endYaw = p.getYaw();
+        endPitch = p.getPitch();
+        active = true;
+        idle = 0;
+    }
+
     /** Foydalanuvchi sichqonchani nishondan boshqa tomonga keskin buryaptimi. */
     public static boolean userPullsAway(ClientPlayerEntity p, float yaw, float pitch, float degrees) {
         if (Math.hypot(userYaw, userPitch) < degrees) return false;

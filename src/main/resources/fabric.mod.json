@@ -18,6 +18,7 @@
       "uz.autocobweb.AutoCobwebClient",
       "uz.autobridge.AutoBridgeClient",
       "uz.bowaim.BowAimClient",
+      "uz.autotrident.AutoTridentClient",
       "uz.fastplace.FastPlaceClient",
       "uz.cheststealer.ChestStealerClient",
       "uz.nametags.NametagsClient",

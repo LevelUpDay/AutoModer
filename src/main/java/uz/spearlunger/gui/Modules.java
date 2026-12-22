@@ -21,6 +21,8 @@ import uz.autototem.AutoTotemClient;
 import uz.autototem.TotemConfig;
 import uz.autovault.AutoVaultClient;
 import uz.autovault.VaultConfig;
+import uz.autotrident.AutoTridentClient;
+import uz.autotrident.TridentConfig;
 import uz.bowaim.BowAimClient;
 import uz.bowaim.BowAimConfig;
 import uz.crystalhud.CrystalHudClient;
@@ -146,6 +148,7 @@ public final class Modules {
         TotemConfig.save();
         CobwebConfig.save();
         BowAimConfig.save();
+        TridentConfig.save();
         FastPlaceConfig.save();
         StealerConfig.save();
         NametagsConfig.save();
@@ -549,6 +552,43 @@ public final class Modules {
                     bool("HUD", "Ekranda nishon va holat", () -> c.hud, v -> c.hud = v));
         }));
 
+        l.add(new Module("Auto Trident", "Riptide bilan nishon tepasiga uchib mace bilan uradi, Loyalty tridentni aniq otadi",
+                Module.Category.PVP, () -> TridentConfig.get().enabled, v -> TridentConfig.get().enabled = v, () -> {
+            TridentConfig c = TridentConfig.get();
+            return List.of(
+                    key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi", AutoTridentClient.keyToggle),
+                    group("Riptide"),
+                    key("Riptide hujumi", "Bossangiz nishonga uchadi; nishon bo'lmasa qarab turgan tomonga uchadi. Suv yoki yomg'ir kerak",
+                            AutoTridentClient.keyRiptide),
+                    choice("Hujum turi", "Avto: mace bo'lsa tepaga uchib mace bilan, bo'lmasa to'g'ridan riptide zarbasi",
+                            new String[] {"Avto", "Mace (tepadan)", "To'g'ridan"}, () -> Math.floorMod(c.attack, 3), v -> c.attack = v),
+                    num("Eng baland", "Mace uchun nishondan shuncha balandga ko'tariladi", 8, 45, () -> c.maxHeight,
+                            v -> c.maxHeight = v, v -> v + " blok"),
+                    num("Nishon masofasi", "Riptide uchun eng uzoq nishon", 5, 60, () -> c.range, v -> c.range = v, v -> v + " blok"),
+                    bool("Paqirdagi suv", "Quruq joyda suvni oyoq ostiga quyib uchadi (suv o'sha yerda qoladi)", () -> c.water,
+                            v -> c.water = v),
+                    bool("Havoda boshqarish", "Uchayotganda nishon ustiga o'zi to'g'rilaydi", () -> c.steer, v -> c.steer = v),
+                    group("Otish"),
+                    key("Otish", "Bosib tursangiz mo'ljallab otadi, Loyalty qaytarsa yana otadi", AutoTridentClient.keyThrow),
+                    bool("O'zi otsin", "Tugmasiz: pritselga yaqin nishon ko'rinsa o'zi otadi", () -> c.autoThrow, v -> c.autoThrow = v),
+                    num("Otish masofasi", "Eng uzoq nishon", 10, 80, () -> c.throwRange, v -> c.throwRange = v, v -> v + " blok"),
+                    num("Eng yaqin", "Bundan yaqin nishonga otmaydi", 0, 15, () -> c.throwMin, v -> c.throwMin = v, v -> v + " blok"),
+                    bool("Loyalty'siz ham", "Qaytib kelmaydigan tridentni ham otadi", () -> c.throwWithoutLoyalty,
+                            v -> c.throwWithoutLoyalty = v),
+                    bool("Channeling", "Momaqaldiroqda chaqmoq chaqiradigan tridentni tanlaydi", () -> c.channeling, v -> c.channeling = v),
+                    group("Nishon"),
+                    num("Pritselga yaqinlik", "Nishon shundan uzoq bo'lsa modul aralashmaydi", 5, 90, () -> c.fov, v -> c.fov = v,
+                            v -> v + "°"),
+                    bool("O'yinchilar", "O'yinchilarni nishonga olish", () -> c.players, v -> c.players = v),
+                    bool("Moblar", "Dushman moblarni ham", () -> c.mobs, v -> c.mobs = v),
+                    bool("Do'stlarga emas", "/tntfriend ro'yxatidagilar", () -> c.ignoreFriends, v -> c.ignoreFriends = v),
+                    group("Boshqa"),
+                    bool("Inventardan olish", "Hotbar'da bo'lmasa E bilan oladi, keyin joyiga qaytaradi", () -> c.fromInventory,
+                            v -> c.fromInventory = v),
+                    bool("Xabarlar", "Nega ishlamaganini aytadi", () -> c.messages, v -> c.messages = v),
+                    bool("HUD", "Ekranda holat", () -> c.hud, v -> c.hud = v));
+        }));
+
         l.add(new Module("Bow Aim", "Kamon tortganda pritselga yaqin o'yinchiga aniq mo'ljallaydi (harakati, ping va o'q tushishi bilan)",
                 Module.Category.PVP, () -> BowAimConfig.get().enabled, v -> BowAimConfig.get().enabled = v, () -> {
             BowAimConfig c = BowAimConfig.get();
@@ -658,21 +698,17 @@ public final class Modules {
                     bool("Xabarlar", "Action bar xabarlari", () -> c.messages, v -> c.messages = v));
         }));
 
-        l.add(new Module("Auto Bridge", "Yoqsangiz o'zi yuradi va ko'prik quradi - devorga yetguncha, keyin o'zi o'chadi",
+        l.add(new Module("Auto Bridge", "Bormoqchi bo'lgan tomonga qarab yoqing: orqaga burilib, o'zi yurib ko'prik quradi (bedwars)",
                 Module.Category.MOVEMENT, () -> BridgeConfig.get().enabled, v -> BridgeConfig.get().enabled = v, () -> {
             BridgeConfig c = BridgeConfig.get();
             return List.of(
-                    key(Setting.TOGGLE_KEY, "Bosing - qarab turgan tomonga o'zi yurib ko'prik quradi (ClickGUI'da o'rta tugma ham)",
+                    key(Setting.TOGGLE_KEY, "Bossangiz qarab turgan tomonga quradi, yana bossangiz xavfsiz to'xtaydi",
                             AutoBridgeClient.keyToggle),
-                    choice("Uslub", "God/Double God/Speed/Jump: sprint + sakrab tez quradi. Andromeda: kamera "
-                            + "qimirlamaydi, eng tezi. Breezy/Witchly: yugurmasdan, osoyishta (Witchly - tasodifiy "
-                            + "pauzalar bilan odam kabi). Klassik/Ninja: shift bosib, kamera orqaga burilib quradi. "
-                            + "Qaysi tanlansa, doim o'sha uslub bilan quradi.",
-                            BridgeStyle.titles(), () -> Math.floorMod(c.style, BridgeStyle.values().length),
-                            v -> c.style = v),
+                    choice("Uslub", BridgeStyle.of(c.style).desc, BridgeStyle.titles(),
+                            () -> Math.floorMod(c.style, BridgeStyle.values().length), v -> c.style = v),
                     bool("Inventardan olish", "Hotbar'da qurilish bloki bo'lmasa inventardan (keyin joyiga qaytaradi)",
                             () -> c.fromInventory, v -> c.fromInventory = v),
-                    bool("Diagonal", "Qarash 45°ga yaqin bo'lsa ikki tomon orasida almashlab (zigzag) diagonal quradi",
+                    bool("Diagonal", "Burchakka (45°) qarab yoqsangiz diagonal quradi",
                             () -> c.diagonal, v -> c.diagonal = v),
                     group("Xavfsizlik"),
                     bool("Suv/lava oldida to'xtash", "Oldinda suv/lava bo'lsa ustidan o'tmay, o'zi to'xtaydi",

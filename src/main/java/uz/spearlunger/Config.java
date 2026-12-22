@@ -96,6 +96,8 @@ public class Config {
 
     public AntiCheat antiCheat = new AntiCheat();
 
+    /** 0 = English, 1 = O'zbekcha (Lang). */
+    public int language = 0;
     /** ClickGUI: asosiy rang (Theme.ACCENT_NAMES). */
     public int guiAccent = 0;
     /** Arraylist HUD: yoqilgan modullar ro'yxati ekran chetida. */
