@@ -363,6 +363,7 @@ public class PlayerChaseController {
     private void arrive(MinecraftClient c, ClientPlayerEntity p, PlayerChaseConfig cfg) {
         if (!cfg.hitOnArrive || struck || find(p, PlayerChaseController::melee) < 0) {
             end(c, "§aChase: " + target.getName().getString() + Lang.t(" ga yetib keldi"));
+            uz.autocpvp.AutoCpvpClient.CONTROLLER.onArrive();
             return;
         }
         status = Lang.t("zarba");
@@ -383,6 +384,7 @@ public class PlayerChaseController {
         p.swingHand(Hand.MAIN_HAND);
         struck = true;
         end(c, "§aChase: " + target.getName().getString() + Lang.t(" ga yetib urdi"));
+        uz.autocpvp.AutoCpvpClient.CONTROLLER.onArrive();
     }
 
     private void lookAtBody(ClientPlayerEntity p, PlayerChaseConfig cfg) {

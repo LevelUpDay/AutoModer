@@ -1,15 +1,14 @@
 package uz.spearlunger.gui;
 
+import uz.spearlunger.KeyCombo;
 import uz.spearlunger.Lang;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,7 +26,7 @@ public class ModuleScreen extends Screen {
     private final Module module;
     private final Screen parent;
     private final List<Hit> hits = new ArrayList<>();
-    private Setting.Key listening = null;
+    private final KeyCapture capture = new KeyCapture();
     private Setting.Int sliding = null;
     private int slideX, slideW;
     private double scroll = 0;
@@ -43,7 +42,7 @@ public class ModuleScreen extends Screen {
         super(Text.literal(Lang.t(module.name)));
         this.module = module;
         this.parent = parent;
-        if (bindNow) listening = module.toggleKey();
+        if (bindNow && module.toggleKey() != null) capture.start(module.toggleKey().kb);
     }
 
     private static String notice = null;
@@ -130,7 +129,7 @@ public class ModuleScreen extends Screen {
         }
 
         String hint;
-        if (listening != null) hint = Lang.t("§eTugmani bosing §7(Esc - bekor, Backspace - tugmani o'chirish)");
+        if (capture.active()) hint = Lang.t("§eTugma(lar)ni bosing, masalan Shift+1 §7• Esc - bekor, Backspace - o'chirish");
         else if (hovered != null) hint = "§f" + Lang.t(hovered.desc);
         else hint = Lang.t("Esc - orqaga");
         ctx.drawCenteredTextWithShadow(textRenderer, Text.literal(hint), width / 2, bodyBottom + 8, Theme.TEXT_DIM);
@@ -165,10 +164,11 @@ public class ModuleScreen extends Screen {
             ctx.drawTextWithShadow(textRenderer, val, right - textRenderer.getWidth(val), ty, Theme.accent());
         } else if (s instanceof Setting.Key k) {
             ctx.drawTextWithShadow(textRenderer, Lang.t(s.name), x + 8, ty, Theme.TEXT);
-            String val = k == listening ? "..." : keyName(k.kb);
+            boolean listening = capture.active(k.kb);
+            String val = listening ? capture.text() : keyName(k.kb);
             int vw = textRenderer.getWidth(val) + 8;
-            ctx.fill(right - vw, y + 2, right, y + h - 2, k == listening ? Theme.accent(0x90) : Theme.WIDGET_BG);
-            ctx.drawTextWithShadow(textRenderer, val, right - vw + 4, ty, k == listening ? Theme.TEXT : 0xFFE0E0E0);
+            ctx.fill(right - vw, y + 2, right, y + h - 2, listening ? Theme.accent(0x90) : Theme.WIDGET_BG);
+            ctx.drawTextWithShadow(textRenderer, val, right - vw + 4, ty, listening ? Theme.TEXT : 0xFFE0E0E0);
         } else if (s instanceof Setting.Items it) {
             ctx.drawTextWithShadow(textRenderer, Lang.t(s.name), x + 8, ty, Theme.TEXT);
             String val = it.ids.size() + Lang.t(" ta  ›");
@@ -200,10 +200,7 @@ public class ModuleScreen extends Screen {
         double mx = mouseX(), my = mouseY();
         int button = click.button();
         int x = left(), top = top();
-        if (listening != null) {
-            listening = null;
-            return true;
-        }
+        if (capture.mousePressed(button)) return true;
         if (inside(mx, my, x, top, 60, HEADER_H)) {
             close();
             return true;
@@ -227,8 +224,8 @@ public class ModuleScreen extends Screen {
                 int d = button == 1 ? -1 : 1;
                 c.set.accept(Math.floorMod(c.get.getAsInt() + d, c.values.length));
             } else if (s instanceof Setting.Key k) {
-                if (button == 1) bind(k.kb, InputUtil.UNKNOWN_KEY);
-                else listening = k;
+                if (button == 1) KeyCombo.bind(k.kb, List.of());
+                else capture.start(k.kb);
             } else if (s instanceof Setting.Items it) {
                 client.setScreen(new ItemPickerScreen(Lang.t(it.name), it.ids, this));
             } else if (s instanceof Setting.Action a) {
@@ -259,6 +256,7 @@ public class ModuleScreen extends Screen {
 
     @Override
     public boolean mouseReleased(Click click) {
+        if (capture.mouseReleased(click.button())) return true;
         if (sliding != null) {
             sliding = null;
             Modules.saveAll();
@@ -276,20 +274,12 @@ public class ModuleScreen extends Screen {
     // ------------------------------------------------------------ klaviatura
     @Override
     public boolean keyPressed(KeyInput input) {
-        if (listening != null) {
-            int code = input.getKeycode();
-            if (code == GLFW.GLFW_KEY_BACKSPACE || code == GLFW.GLFW_KEY_DELETE) bind(listening.kb, InputUtil.UNKNOWN_KEY);
-            else if (code != GLFW.GLFW_KEY_ESCAPE) bind(listening.kb, InputUtil.fromKeyCode(input));
-            listening = null;
-            return true;
-        }
-        return super.keyPressed(input);
+        return capture.keyPressed(input) || super.keyPressed(input);
     }
 
-    private void bind(KeyBinding kb, InputUtil.Key key) {
-        kb.setBoundKey(key);
-        KeyBinding.updateKeysByCode();
-        client.options.write();
+    @Override
+    public boolean keyReleased(KeyInput input) {
+        return capture.keyReleased(input) || super.keyReleased(input);
     }
 
     @Override

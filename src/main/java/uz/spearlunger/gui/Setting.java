@@ -137,7 +137,10 @@ public abstract class Setting {
         return new Choice(name, desc, values, get, set);
     }
 
-    public static Key key(String name, String desc, KeyBinding kb) { return new Key(name, desc, kb); }
+    public static Key key(String name, String desc, KeyBinding kb) {
+        uz.spearlunger.KeyCombo.own(kb);
+        return new Key(name, desc, kb);
+    }
 
     public static Action action(String name, String desc, Runnable run) { return new Action(name, desc, run); }
 }

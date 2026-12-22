@@ -25,8 +25,16 @@ import uz.autotrident.AutoTridentClient;
 import uz.autotrident.TridentConfig;
 import uz.bowaim.BowAimClient;
 import uz.bowaim.BowAimConfig;
-import uz.crystalhud.CrystalHudClient;
-import uz.crystalhud.CrystalHudConfig;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.Screen;
+import uz.autocpvp.AutoCpvpClient;
+import uz.autocpvp.CpvpConfig;
+import uz.autolibrarian.AutoLibrarianClient;
+import uz.autolibrarian.BookListScreen;
+import uz.autolibrarian.LibrarianConfig;
+import uz.autoorder.AutoOrderClient;
+import uz.autoorder.OrderConfig;
+import uz.autoorder.OrderScreen;
 import uz.fastplace.FastPlaceClient;
 import uz.fastplace.FastPlaceConfig;
 import uz.cheststealer.ChestStealerClient;
@@ -70,6 +78,7 @@ public final class Modules {
     public static List<Module> all() {
         if (all == null) {
             all = build();
+            for (Module m : all) m.settings();   // tugmalar KeyCombo'ga yozilsin
             ensureDefaultProfile();
         }
         return all;
@@ -142,6 +151,10 @@ public final class Modules {
         switchProfile(name);
     }
 
+    private static void openScreen(Screen s) {
+        MinecraftClient.getInstance().setScreen(s);
+    }
+
     public static void saveAll() {
         Config.save();
         AutoTntConfig.save();
@@ -157,7 +170,9 @@ public final class Modules {
         PvpConfig.save();
         PearlBoostConfig.save();
         MaceConfig.save();
-        CrystalHudConfig.save();
+        CpvpConfig.save();
+        OrderConfig.save();
+        LibrarianConfig.save();
         NoRenderConfig.save();
         PearlTrackerConfig.save();
         BridgeConfig.save();
@@ -402,6 +417,69 @@ public final class Modules {
                     group("Boshqa"),
                     bool("Xabarlar", "Har zarbada action bar xabari", () -> c.messages, v -> c.messages = v),
                     bool("HUD", "Tushish balandligi va oxirgi zarba", () -> c.hud, v -> c.hud = v));
+        }));
+
+        l.add(new Module("Auto CPVP", "Crystal jangi: obsidian qo'yib crystal portlatadi, eng yaxshi joylarni ko'rsatadi, totem tez ketsa pearl bilan qochadi",
+                Module.Category.PVP, () -> CpvpConfig.get().enabled, v -> CpvpConfig.get().enabled = v, () -> {
+            CpvpConfig c = CpvpConfig.get();
+            return List.of(
+                    key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi", AutoCpvpClient.keyToggle),
+                    group("Hujum"),
+                    bool("Crystal qo'yish", "Dushman yonidagi obsidian/bedrock ustiga o'zi crystal qo'yadi", () -> c.placeCrystal, v -> c.placeCrystal = v),
+                    bool("Crystal portlatish", "Dushmanga ko'p, sizga kam zarar beradigan crystal'ni (kimniki bo'lsa ham) portlatadi",
+                            () -> c.breakCrystal, v -> c.breakCrystal = v),
+                    choice("Obsidian qo'yish", "Dushman yoniga obsidianni o'zi qo'yib, ustida crystal portlatadi",
+                            new String[] {"Yo'q", "Urgandan keyin", "Har doim"}, () -> Math.floorMod(c.obsidian, 3), v -> c.obsidian = v),
+                    bool("Player Chase'dan keyin", "Player Chase yetib borishi bilan obsidian + crystal", () -> c.afterChase, v -> c.afterChase = v),
+                    bool("Orqaga chekinish", "Juda yaqin bo'lsa avval 2-3 blok orqaga yuradi - portlash o'zingizga kam tegsin",
+                            () -> c.stepBack, v -> c.stepBack = v),
+                    bool("Zarba vaqtini kutish", "Dushman hali oldingi zarbadan himoyada (0.5 s) bo'lsa kutadi - har portlash to'liq zarar beradi",
+                            () -> c.waitHurt, v -> c.waitHurt = v),
+                    num("Dushman masofasi", "Shu masofadagi eng yaqin dushman", 4, 24, () -> c.range, v -> c.range = v, v -> v + Lang.t(" blok")),
+                    num("Min zarar", "Dushmanga kamida (1 = yarim yurak)", 1, 30, () -> c.minDamage, v -> c.minDamage = v, v -> v + ""),
+                    num("Max o'zimga", "O'zingizga eng ko'pi (o'ldiradigan portlash hech qachon qilinmaydi)", 1, 20, () -> c.maxSelf, v -> c.maxSelf = v, v -> v + ""),
+                    bool("Do'stlarga emas", "/tntfriend ro'yxatidagilar", () -> c.ignoreFriends, v -> c.ignoreFriends = v),
+                    group("Qochish"),
+                    bool("Pearl bilan qochish", "Totemlar tez ketsa xavfsiz, dushmandan uzoq joyga pearl otadi", () -> c.escape, v -> c.escape = v),
+                    num("Nechta totem", "Shuncha totem ketsa qochadi", 1, 5, () -> c.escapePops, v -> c.escapePops = v, v -> v + ""),
+                    num("Shu vaqt ichida", "Totemlar shu vaqt ichida ketgan bo'lsa", 20, 200, () -> c.escapeWindow, v -> c.escapeWindow = v,
+                            v -> String.format("%.1f", v / 20.0) + Lang.t(" sek")),
+                    num("Totem tugab jon kam", "Oxirgi totem ketib, jon shundan kam bo'lsa ham qochadi (0 = yo'q)", 0, 20, () -> c.escapeHealth,
+                            v -> c.escapeHealth = v, v -> v + ""),
+                    bool("Qochgach olma yesin", "Uzoqlashib olgach oltin olma yeydi", () -> c.eatAfter, v -> c.eatAfter = v),
+                    group("Crystal HUD"),
+                    bool("Joylarni ko'rsatish", "Eng ko'p zarar beradigan crystal joylari (yashil - eng yaxshisi)", () -> c.hud, v -> c.hud = v),
+                    bool("Faqat crystal qo'lda", "Qo'lda end crystal bo'lganda ko'rsatadi", () -> c.onlyHolding, v -> c.onlyHolding = v),
+                    num("Nechta joy", "Eng yaxshi joylar soni (yashil - eng yaxshisi)", 1, 8, () -> c.count, v -> c.count = v, v -> v + ""),
+                    group("Odamga o'xshash"),
+                    num("Qo'lda turishi", "Narsa ishlatishdan oldin qo'lda kamida shuncha turadi", 1, 10, () -> c.holdTicks, v -> c.holdTicks = v,
+                            v -> v + Lang.t(" tick")),
+                    num("Bosishlar orasida", "Kattaroq - sekinroq, lekin xavfsizroq", 1, 15, () -> c.delay, v -> c.delay = v, v -> v + Lang.t(" tick")),
+                    num("Tasodifiy qo'shimcha", "Har safar 0 dan shunchagacha qo'shiladi", 0, 6, () -> c.randomDelay, v -> c.randomDelay = v,
+                            v -> v + Lang.t(" tick")),
+                    num("Burilish tezligi", "Kamera bir tickda eng ko'pi bilan shuncha buriladi", 15, 90, () -> c.turnSpeed, v -> c.turnSpeed = v,
+                            v -> v + "°/tick"),
+                    bool("Inventardan olish", "Hotbar'da bo'lmasa inventardan (keyin joyiga qaytaradi)", () -> c.fromInventory, v -> c.fromInventory = v));
+        }));
+
+        l.add(new Module("Auto Order", "Tugma bosilganda butun inventarni tanlangan profil bo'yicha joylashtiradi",
+                Module.Category.PVP, null, null, () -> {
+            OrderConfig c = OrderConfig.get();
+            List<Setting> s = new ArrayList<>();
+            s.add(action("Profillarni tahrirlash", "Qaysi slotda nima turishi: slotga o'ng tugma - bo'lim, keyin itemlar",
+                    () -> openScreen(new OrderScreen(MinecraftClient.getInstance().currentScreen))));
+            s.add(group("Profil tugmalari"));
+            for (int i = 0; i < c.profiles.size() && i < AutoOrderClient.KEYS.length; i++) {
+                s.add(key((i + 1) + ". " + c.profiles.get(i).name, "Bosilganda inventar shu profilga o'tadi", AutoOrderClient.KEYS[i]));
+            }
+            s.add(group("Joylashtirish"));
+            s.add(num("Bosishlar orasida", "Kattaroq - sekinroq, lekin xavfsizroq", 1, 15, () -> c.clickDelay, v -> c.clickDelay = v,
+                    v -> v + Lang.t(" tick")));
+            s.add(num("Tasodifiy qo'shimcha", "Har safar 0 dan shunchagacha qo'shiladi", 0, 6, () -> c.randomDelay, v -> c.randomDelay = v,
+                    v -> v + Lang.t(" tick")));
+            s.add(bool("Zirh ham", "Profilda zirh slotlari bo'lsa yaxshirog'ini kiydiradi", () -> c.armor, v -> c.armor = v));
+            s.add(bool("Xabarlar", "Tugagach ekranda xabar", () -> c.messages, v -> c.messages = v));
+            return s;
         }));
 
         l.add(new Module("Pearl Boost", "H: pearl + uning yo'liga wind charge - havoga teleport (keyin mace)",
@@ -805,6 +883,24 @@ public final class Modules {
                             v -> c.shiftPause = v));
         }));
 
+        l.add(new Module("Auto Librarian", "Villager yonida yoqing: kerakli kitob chiqquncha lecternni sindirib-qo'yib turadi",
+                Module.Category.MOVEMENT, () -> LibrarianConfig.get().enabled, v -> LibrarianConfig.get().enabled = v, () -> {
+            LibrarianConfig c = LibrarianConfig.get();
+            return List.of(
+                    key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi", AutoLibrarianClient.keyToggle),
+                    action("Kerakli kitoblar", "Qaysi sehr, eng kam daraja va eng ko'p narx",
+                            () -> openScreen(new BookListScreen(MinecraftClient.getInstance().currentScreen))),
+                    num("Urinishlar soni", "Shuncha urinishdan keyin to'xtaydi", 0, 500, () -> c.maxTries, v -> c.maxTries = v,
+                            v -> v == 0 ? Lang.t("cheksiz") : v + ""),
+                    num("Amallar orasida", "Kattaroq - sekinroq, lekin xavfsizroq", 1, 20, () -> c.delay, v -> c.delay = v, v -> v + Lang.t(" tick")),
+                    num("Burilish tezligi", "Kamera bir tickda eng ko'pi bilan shuncha buriladi", 10, 90, () -> c.turnSpeed, v -> c.turnSpeed = v,
+                            v -> v + "°/tick"),
+                    bool("Lecternni borib olish", "Uzoqqa tushsa yurib borib oladi va joyiga qaytadi", () -> c.walk, v -> c.walk = v),
+                    bool("Inventardan olish", "Hotbar'da bo'lmasa inventardan (keyin joyiga qaytaradi)", () -> c.fromInventory, v -> c.fromInventory = v),
+                    bool("Ovoz", "Kitob topilganda ovoz chiqaradi", () -> c.sound, v -> c.sound = v),
+                    bool("HUD", "Nechta urinish va oxirgi kitob", () -> c.hud, v -> c.hud = v));
+        }));
+
         l.add(new Module("Auto Vault", "Trial chamber: vault'ga qarab turadi va ichida ro'yxatdagi item ko'ringandagina "
                 + "kalitni tiqadi. Ko'ringan item tushishi serverga bog'liq (vanilla'da mukofot alohida tanlanadi)",
                 Module.Category.MOVEMENT, () -> VaultConfig.get().enabled, v -> VaultConfig.get().enabled = v, () -> {
@@ -948,33 +1044,6 @@ public final class Modules {
                     action("Tavsiya etilgan", "Hamma bandni PvP uchun qulay holatga qaytaradi", c::recommended),
                     action("Hammasini olib tashlash", "Yuqoridagi hamma narsa ko'rinmaydi", () -> c.setAll(true)),
                     action("Hammasi o'yindagidek", "Hech narsa olib tashlanmaydi", () -> c.setAll(false)));
-        }));
-
-        l.add(new Module("Crystal HUD", "Dushmanga eng ko'p zarar beradigan crystal joylarini ko'rsatadi (o'zingiz qo'yasiz)",
-                Module.Category.PVP, () -> CrystalHudConfig.get().enabled, v -> CrystalHudConfig.get().enabled = v, () -> {
-            CrystalHudConfig c = CrystalHudConfig.get();
-            return List.of(
-                    key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi", CrystalHudClient.keyToggle),
-                    bool("Faqat crystal qo'lda", "Qo'lda end crystal bo'lganda ko'rsatadi", () -> c.onlyHolding,
-                            v -> c.onlyHolding = v),
-                    num("Dushman masofasi", "Shu masofadagi eng yaqin dushman", 4, 24, () -> c.range, v -> c.range = v,
-                            v -> v + Lang.t(" blok")),
-                    num("Qo'yish masofasi", "Shu masofadagi obsidian/bedrock", 30, 60, () -> c.placeRangeTenths,
-                            v -> c.placeRangeTenths = v, v -> (v / 10.0) + Lang.t(" blok")),
-                    num("Nechta joy", "Eng yaxshi joylar soni (yashil - eng yaxshisi)", 1, 8, () -> c.count,
-                            v -> c.count = v, v -> v + ""),
-                    num("Min zarar", "Dushmanga kamida (1 = yarim yurak)", 1, 30, () -> c.minDamage, v -> c.minDamage = v,
-                            v -> v + ""),
-                    num("Max o'zimga", "O'zingizga eng ko'pi", 1, 36, () -> c.maxSelf, v -> c.maxSelf = v, v -> v + ""),
-                    bool("Do'stlarga emas", "/tntfriend ro'yxatidagilar", () -> c.ignoreFriends,
-                            v -> c.ignoreFriends = v),
-                    group("Avto qo'yish"),
-                    bool("O'zi qo'yib portlatsin", "Yashil (eng yaxshi) joy topilsa o'zi crystal tanlab qo'yadi va "
-                            + "portlatadi; sariq (qolgan) joylarga qo'ymaydi", () -> c.autoPlace, v -> c.autoPlace = v),
-                    bool("Inventardan olish", "Hotbar'da crystal bo'lmasa inventardan (keyin joyiga qaytaradi)",
-                            () -> c.fromInventory, v -> c.fromInventory = v),
-                    num("Qo'yishlar orasida", "Avto-qo'yishlar orasida eng kami", 0, 40, () -> c.autoPlaceDelay,
-                            v -> c.autoPlaceDelay = v, v -> v + Lang.t(" tick")));
         }));
 
         l.add(new Module("Pearl Tracker", "Pearl qayerga tushishini ajratadi - o'zingizniki va dushmanniki 2 xil rangda",

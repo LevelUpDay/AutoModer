@@ -27,7 +27,8 @@
     "WorldRendererMixin",
     "LivingEntityRendererMixin",
     "KeyboardInputMixin",
-    "MouseMixin"
+    "MouseMixin",
+    "KeyBindingMixin"
   ],
   "injectors": {
     "defaultRequire": 1

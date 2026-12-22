@@ -15,6 +15,7 @@ public final class InvHelper {
     /** O'zimiz ochgan inventarni necha tickdan keyin yopamiz (-1 = ochmaganmiz). */
     private static int closeIn = -1;
     private static InventoryScreen ours = null;
+    private static int openTicks = 0;
 
     private InvHelper() {}
 
@@ -42,6 +43,24 @@ public final class InvHelper {
         if (closeIn == 0) close(c);
     }
 
+    /** Ketma-ket ko'p bosishdan oldin inventarni ochadi. true = bosish mumkin (ochilganiga kamida 2 tick bo'ldi). */
+    public static boolean open(MinecraftClient c, ClientPlayerEntity p) {
+        if (!Config.get().ac().openInventory || c.currentScreen instanceof InventoryScreen && c.currentScreen != ours) return true;
+        if (ours == null || c.currentScreen != ours) {
+            ours = new InventoryScreen(p);
+            c.setScreen(ours);
+            openTicks = 0;
+            closeIn = 10;
+            return false;
+        }
+        return openTicks >= 2;
+    }
+
+    /** O'zimiz ochgan inventar kamida shuncha tick ochiq tursin. */
+    public static void keepOpen(int ticks) {
+        if (closeIn >= 0) closeIn = Math.max(closeIn, ticks);
+    }
+
     /** Haqiqiy (o'yinchi ochgan) oyna ochiqmi - modul o'zi ochgan inventar hisobga olinmaydi. */
     public static boolean screenOpen(MinecraftClient c) {
         return c.currentScreen != null && c.currentScreen != ours;
@@ -55,6 +74,7 @@ public final class InvHelper {
             closeIn = -1;
             return;
         }
+        openTicks++;
         if (--closeIn <= 0) close(c);
     }
 

@@ -36,6 +36,8 @@ public class SpearLungerClient implements ClientModInitializer {
         ClientTickEvents.START_CLIENT_TICK.register(TargetMotion::tick);
         ClientTickEvents.START_CLIENT_TICK.register(CONTROLLER::tick);
         ClientTickEvents.END_CLIENT_TICK.register(InvHelper::tick);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(
+                c -> uz.spearlunger.gui.Modules.all());
         HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS,
                 Identifier.of("spearlunger", "status"), SpearHud::render);
         HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS,
