@@ -365,11 +365,12 @@ public final class Modules {
                     bool("Kamon va otish", "Kamon, arbalet, Loyalty trident, qor to'pi - uzoqdagi nishonga", () -> c.ranged, v -> c.ranged = v),
                     bool("Qalqon", "O'q kelsa yoki tepadan mace bilan tushishsa ko'taradi", () -> c.shield, v -> c.shield = v),
                     bool("Tuzoqlar", "Dushman oyog'iga cobweb yoki lava (lavani qaytarib oladi)", () -> c.traps, v -> c.traps = v),
-                    bool("Suv", "Yonayotganda suv quyib o'chiradi va qaytarib oladi", () -> c.water, v -> c.water = v),
+                    bool("TNT minecart", "Rail + TNT minecart + kamon/arbalet: yaqindagi dushman oyog'iga qo'yib portlatadi", () -> c.tnt, v -> c.tnt = v),
+                    bool("Suv", "Yonayotganda o'chiradi, cobweb'da qolsangiz yuvib chiqadi va suvni qaytarib oladi", () -> c.water, v -> c.water = v),
                     bool("Bloklar", "Davolanishdan oldin devor; jar bo'lsa ko'prik qurib boradi", () -> c.blocks, v -> c.blocks = v),
                     bool("Eliksirlar", "Jon kamaysa healing, jangdan oldin kuch/tezlik", () -> c.potions, v -> c.potions = v),
                     bool("Ovqat", "Jon kamaysa oltin olma, tinch paytda oddiy ovqat", () -> c.food, v -> c.food = v),
-                    bool("Inventardan olish", "Hotbar'da bo'lmasa E bilan inventardan oladi, keyin qaytaradi", () -> c.inventory, v -> c.inventory = v),
+                    bool("Inventar ham", "Inventardagi kuchliroq qurol va kerakli narsalarni jangdan oldin hotbar'ga oladi, zirhni kiyadi, keyin qaytaradi", () -> c.inventory, v -> c.inventory = v),
                     group("Cheklovlar"),
                     num("O'zimga eng ko'p zarar", "Crystal sizga shundan ko'p zarar bersa portlatmaydi", 2, 20, () -> c.maxSelf,
                             v -> c.maxSelf = v, v -> (v / 2.0) + Lang.t(" yurak")),
@@ -598,9 +599,9 @@ public final class Modules {
             TotemConfig c = TotemConfig.get();
             return List.of(
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", AutoTotemClient.keyToggle),
-                    choice("Turi", "Inventar: E + sichqoncha + F. Tezkor: inventar ochilmaydi. Hotbar: F",
-                            new String[] {"Inventar (E + F)", "Tezkor", "Hotbar (F)"},
-                            () -> Math.floorMod(c.mode, 3), v -> c.mode = v),
+                    choice("Turi", "Inventar: E ochadi, sichqonchani totemga olib borib F bosadi. Hotbar: totem hotbar'da bo'lsa shundan F",
+                            new String[] {"Inventar (E + F)", "Hotbar (F)"},
+                            () -> Math.floorMod(c.mode, 2), v -> c.mode = v),
                     num("Jon", "Faqat jon shundan kam bo'lsa ishlaydi", 0, 20, () -> c.health, v -> c.health = v,
                             v -> v == 0 ? Lang.t("har doim") : (v / 2.0) + Lang.t(" yurak")),
                     bool("Hotbar'dan ham", "Totemni hotbar'dan ham olish", () -> c.fromHotbar, v -> c.fromHotbar = v),
@@ -609,9 +610,9 @@ public final class Modules {
                             () -> c.delayMin, v -> c.delayMin = v, v -> v + Lang.t(" tick")),
                     num("Kechikish max", "Totem kerak bo'lgach tasodifiy kutish", 0, 10,
                             () -> c.delayMax, v -> c.delayMax = v, v -> v + Lang.t(" tick")),
-                    num("Sichqoncha", "Sichqonchani totemga olib borish vaqti", 0, 10,
-                            () -> c.moveTicks, v -> c.moveTicks = v, v -> v == 0 ? Lang.t("bir zumda") : v + Lang.t(" tick")),
-                    num("Yopishdan oldin", "F bosilgach inventarni yopishdan oldin kutish", 0, 10,
+                    num("Sichqoncha", "Sichqonchani totemga olib borish vaqti", 1, 10,
+                            () -> c.moveTicks, v -> c.moveTicks = v, v -> v + Lang.t(" tick")),
+                    num("Yopishdan oldin", "F bosilgach inventarni yopishdan oldin kutish", 1, 10,
                             () -> c.closeDelay, v -> c.closeDelay = v, v -> v + Lang.t(" tick")),
                     group("Boshqa"),
                     bool("Pop xabari", "Totem ishlatilganda nechta qolganini yozadi", () -> c.popMessage,
@@ -874,6 +875,8 @@ public final class Modules {
                             () -> c.fromInventory, v -> c.fromInventory = v),
                     bool("Diagonal", "Burchakka (45°) qarab yoqsangiz diagonal quradi",
                             () -> c.diagonal, v -> c.diagonal = v),
+                    bool("Space - tepaga", "Qurayotganda Space bossangiz blok o'rtasiga turib, tagiga qo'yib bir blok ko'tariladi va davom etadi",
+                            () -> c.tower, v -> c.tower = v),
                     group("Xavfsizlik"),
                     bool("Suv/lava oldida to'xtash", "Oldinda suv/lava bo'lsa ustidan o'tmay, o'zi to'xtaydi",
                             () -> c.stopAtLiquid, v -> c.stopAtLiquid = v),
@@ -888,38 +891,37 @@ public final class Modules {
                     bool("HUD", "Ekranda holat va qolgan blok soni", () -> c.hud, v -> c.hud = v));
         }));
 
-        l.add(new Module("Auto TNT Cart", "Qo'lda rail, o'ng tugmani yerga qarab bosib turing - rail, TNT minecart, "
-                + "olov/kamon bilan yoqish - hammasi avtomatik, qo'yib yuborsangiz to'xtaydi",
+        l.add(new Module("Auto TNT Cart", "Tugma: yaqindagi o'yinchi oyog'iga rail + TNT minecart qo'yib portlatadi. Yoki qo'lda rail bilan "
+                + "o'ng tugmani bosib turing - qolganini o'zi qiladi",
                 Module.Category.PVP, () -> AutoTntConfig.get().enabled, v -> AutoTntConfig.get().enabled = v, () -> {
             AutoTntConfig c = AutoTntConfig.get();
             AutoTntConfig.Profile p = c.p();
             return List.of(
                     group("Tugmalar"),
                     key(Setting.TOGGLE_KEY, "Bosing va harf tanlang - modulni yoqib-o'chiradi (ClickGUI'da o'rta tugma ham)", AutoTntClient.keyToggle),
+                    key("Nishonga TNT", "Bossangiz pritselga yaqin o'yinchi oyog'iga o'zi qo'yib portlatadi", AutoTntClient.keyTarget),
                     key("Profil", "Profilni almashtirish", AutoTntClient.keyProfile),
                     key("Sozlamalar", "Shu oynani ochadi", AutoTntClient.keySettings),
-                    group("Yagona rejim"),
-                    bool("Kamon bilan otish", "Oxirida cartga kamon bilan otadi (Flame bo'lmasa - oldiga olov qo'yib, o'q "
-                            + "o'tib yondiradi); kamon bo'lmasa/kerak bo'lmasa shunchaki flint bilan yoqadi",
-                            () -> c.railBow, v -> c.railBow = v),
-                    num("Kamon tortish", "Kamonni necha tick tortish", 4, 20, () -> c.bowPullTicks,
+                    num("Kamon tortish", "Ko'proq tortilsa o'q tezroq va portlash kuchliroq, lekin sekinroq", 4, 20, () -> c.bowPullTicks,
                             v -> c.bowPullTicks = v, v -> v + Lang.t(" tick")),
                     group(Lang.t("Profil ") + (c.active + 1)),
                     choice("Profil", "Har bir profilning o'z sozlamalari", new String[] {"1", "2", "3"},
                             () -> Math.floorMod(c.active, c.profiles.length), v -> c.active = v),
-                    choice("Olov", "TNT minecart'ni nima bilan yoqish",
-                            new String[] {"Auto", "Flint (cart)", "Fire charge", "Activator"},
+                    choice("Yoqish", "Auto - bor narsadan eng tezi: o'qlangan arbalet, Flame kamon, flint + kamon, activator rail + redstone",
+                            new String[] {"Auto", "Kamon", "Arbalet", "Activator"},
                             () -> Math.floorMod(p.ignition, 4), v -> p.ignition = v),
                     num("Delay", "Amallar orasidagi kechikish", 0, 20, () -> p.delayTicks, v -> p.delayTicks = v,
                             v -> v + Lang.t(" tick")),
                     num("Reach", "Blok qo'yish masofasi", 30, 60, () -> p.reachTenths, v -> p.reachTenths = v,
                             v -> (v / 10.0) + Lang.t(" blok")),
-                    num("O'zimdan min", "Portlash joyi sizdan eng kami shuncha uzoqda", 0, 100,
+                    num("O'zimga eng ko'p zarar", "Portlash sizga shundan ko'p zarar beradigan bo'lsa qo'ymaydi (0 - faqat o'ldirmasa bas)", 0, 40, () -> p.maxSelf,
+                            v -> p.maxSelf = v, v -> v == 0 ? Lang.t("o'ldirmasa") : (v / 2.0) + Lang.t(" yurak")),
+                    num("O'zimdan min", "Nishonga TNT: portlash joyi sizdan eng kami shuncha uzoqda", 0, 60,
                             () -> p.minSelfDistTenths, v -> p.minSelfDistTenths = v, v -> (v / 10.0) + Lang.t(" blok")),
-                    num("Minecart soni", "Nechta TNT minecart (zanjir)", 1, 5, () -> p.cartCount, v -> p.cartCount = v),
+                    num("Minecart soni", "Bitta rail ustiga nechta - birinchisi portlasa qolganlari ham portlaydi", 1, 5, () -> p.cartCount, v -> p.cartCount = v),
                     num("Do'st radiusi", "Do'st shu radiusda bo'lsa ishlamaydi", 0, 20, () -> p.friendRadius,
                             v -> p.friendRadius = v, v -> v == 0 ? Lang.t("o'chiq") : String.valueOf(v)),
-                    bool("Nishonni oldindan", "Harakatlanayotgan o'yinchini oldindan hisoblash", () -> p.predictTarget,
+                    bool("Nishonni oldindan", "Yurayotgan o'yinchi boradigan joyga qo'yadi", () -> p.predictTarget,
                             v -> p.predictTarget = v),
                     num("Oldinga", "Necha tick oldinga hisoblash", 0, 40, () -> p.lookaheadTicks,
                             v -> p.lookaheadTicks = v, v -> v + Lang.t(" tick")),
@@ -931,7 +933,7 @@ public final class Modules {
                     group("Boshqa"),
                     bool("Tovush", "Muvaffaqiyat/xato tovushlari", () -> c.sounds, v -> c.sounds = v),
                     bool("Xabarlar", "Chat va action bar xabarlari", () -> c.messages, v -> c.messages = v),
-                    bool("HUD", "Ekranda holat va o'q tushadigan joy", () -> c.hud, v -> c.hud = v));
+                    bool("HUD", "Rail va cart soni, nima bilan yoqishi, o'q tushadigan joy", () -> c.hud, v -> c.hud = v));
         }));
 
         l.add(new Module("Fast Place", "O'ng tugmani bosib turganda faqat bloklar tez qo'yiladi (vanilla 4 tick)",

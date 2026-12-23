@@ -18,8 +18,9 @@ public class AutoTntConfig {
         public int reachTenths = 45;      // blok qo'yish masofasi (0.1 blok)
         public int minSelfDistTenths = 30;// o'zingizdan eng kami shuncha uzoqda (0.1 blok)
         public int cartCount = 1;         // nechta TNT minecart (zanjir)
-        public int ignition = 0;          // 0 Auto, 1 Flint->cart, 2 Fire charge, 3 Activator rail
-        public boolean predictTarget = false; // harakatlanayotgan o'yinchini oldindan hisoblash
+        public int ignition = 0;          // 0 Auto, 1 kamon, 2 o'qlangan arbalet, 3 activator rail + redstone
+        public int maxSelf = 12;          // portlash o'zimizga bundan ko'p zarar bermasin (yarim yurak, 0 = o'ldirmasa bas)
+        public boolean predictTarget = true; // harakatlanayotgan o'yinchini oldindan hisoblash
         public int lookaheadTicks = 10;   // necha tick oldinga hisoblash
         public int friendRadius = 6;      // do'st shu radiusda bo'lsa ishlamaydi (0 = o'chiq)
     }
@@ -33,8 +34,7 @@ public class AutoTntConfig {
     public boolean hud = true;
     public boolean autoRefill = true;     // hotbar'da yo'q narsani inventardan olib keladi
     public boolean restoreInventory = true; // ishlatib bo'lgach olib kelinganlarini joyiga qaytaradi
-    /** Oxirida kamon bilan cartga otish (kamonda Flame bo'lmasa - olov orqali). */
-    public boolean railBow = true;
+    public int version = 0;
     /** Kamonni necha tick tortish (4 = eng kami, shunda ham o'q uchadi). */
     public int bowPullTicks = 6;
     public int active = 0;
@@ -67,6 +67,13 @@ public class AutoTntConfig {
             }
             for (int i = 0; i < instance.profiles.length; i++) {
                 if (instance.profiles[i] == null) instance.profiles[i] = new Profile();
+            }
+            if (instance.version < 1) {
+                for (Profile pr : instance.profiles) {   // eski 1-2 (flint/fire charge bilan yoqish) vanilla'da ishlamasdi
+                    if (pr.ignition == 1 || pr.ignition == 2) pr.ignition = 0;
+                    pr.predictTarget = true;
+                }
+                instance.version = 1;
             }
             if (instance.friends == null) instance.friends = new ArrayList<>();
             save();

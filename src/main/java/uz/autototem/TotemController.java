@@ -15,6 +15,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import org.lwjgl.glfw.GLFW;
 import uz.spearlunger.InvHelper;
+import uz.spearlunger.PacketGate;
 import uz.spearlunger.mixin.HandledScreenAccessor;
 
 import java.util.Random;
@@ -22,8 +23,8 @@ import java.util.Random;
 /**
  * Chap qo'lda totem bo'lmasa, inventardagi totemni chap qo'lga qo'yadi.
  *  0 - inventar: E bosilgandek inventarni ochadi, sichqonchani totemga olib boradi, F bosadi va yopadi;
- *  1 - tezkor: inventar ochilmaydi, bir zumda almashtiradi;
- *  2 - hotbar: hotbar'dagi totemni tanlab F bosadi (hotbar'da bo'lmasa 0-rejim).
+ *  1 - hotbar: hotbar'dagi totemni tanlab F bosadi (hotbar'da bo'lmasa 0-rejim).
+ * Inventar hech qachon ochilmasdan bosilmaydi. Auto PvP ham totemni shu yerdan so'raydi (request).
  * Totem umuman bo'lmasa hech narsa qilmaydi (inventar ham ochilmaydi).
  */
 public class TotemController {
@@ -41,6 +42,12 @@ public class TotemController {
     private double startX, startY;
     private int originalSlot = -1;
     private boolean hadOffhandTotem = false;
+    private int asked = 0;
+
+    /** Auto PvP: totem hozir kerak (modul o'chiq yoki jon chegarasiga yetmagan bo'lsa ham). */
+    public void request() { asked = 10; }
+
+    public boolean busy() { return phase != Phase.IDLE; }
 
     public void tick(MinecraftClient c) {
         ClientPlayerEntity p = c.player;
@@ -62,7 +69,9 @@ public class TotemController {
         }
         hadOffhandTotem = offTotem;
 
-        if (!cfg.enabled) {
+        if (asked > 0) asked--;
+        if (!cfg.enabled && asked == 0 && phase == Phase.IDLE) return;
+        if (!cfg.enabled && asked == 0) {
             if (phase != Phase.IDLE) finish(c);
             return;
         }
@@ -71,7 +80,7 @@ public class TotemController {
             case IDLE -> {
                 if (cooldown > 0) { cooldown--; return; }
                 if (offTotem || p.isSpectator() || !p.isAlive()) return;
-                if (cfg.health > 0 && p.getHealth() + p.getAbsorptionAmount() > cfg.health) return;
+                if (asked == 0 && cfg.health > 0 && p.getHealth() + p.getAbsorptionAmount() > cfg.health) return;
                 if (findTotem(p, cfg) < 0) return;   // totem yo'q - hech narsa qilmaymiz
                 int lo = Math.max(0, Math.min(cfg.delayMin, cfg.delayMax));
                 int hi = Math.max(cfg.delayMin, cfg.delayMax);
@@ -112,15 +121,8 @@ public class TotemController {
         if (p.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING)) { finish(c); return; }
         int slot = findTotem(p, cfg);
         if (slot < 0) { finish(c); return; }
-        boolean free = c.currentScreen == null || c.currentScreen instanceof InventoryScreen;
-        int mode = Math.floorMod(cfg.mode, 3);
-
-        if (mode == 1) {
-            if (free) swap(c, p, slot);
-            finish(c);
-            return;
-        }
-        if (mode == 2 && c.currentScreen == null) {
+        asked = Math.max(asked, 60);   // boshladik - oxirigacha (inventar ochiq qolib ketmasin)
+        if (Math.floorMod(cfg.mode, 2) == 1 && c.currentScreen == null) {
             int h = hotbarTotem(p);
             if (h >= 0) {
                 originalSlot = p.getInventory().getSelectedSlot();
@@ -136,6 +138,7 @@ public class TotemController {
             phase = Phase.OPEN;
         } else if (c.currentScreen instanceof InventoryScreen) {
             openedByUs = false;
+            InvHelper.keepOpen(cfg.moveTicks + cfg.closeDelay + 2);
             phase = Phase.OPEN;
             tick(c);
         } else {
@@ -176,7 +179,7 @@ public class TotemController {
 
     /** Inventardagi slotni chap qo'l bilan almashtiradi (inventarda F bosgandek). */
     private void swap(MinecraftClient c, ClientPlayerEntity p, int handlerSlot) {
-        c.interactionManager.clickSlot(p.playerScreenHandler.syncId, handlerSlot, OFFHAND_BUTTON, SlotActionType.SWAP, p);
+        PacketGate.click(() -> c.interactionManager.clickSlot(p.playerScreenHandler.syncId, handlerSlot, OFFHAND_BUTTON, SlotActionType.SWAP, p));
     }
 
     private void finish(MinecraftClient c) {
@@ -184,6 +187,7 @@ public class TotemController {
         originalSlot = -1;
         phase = Phase.IDLE;
         openedByUs = false;
+        asked = 0;
         cooldown = 5;
     }
 

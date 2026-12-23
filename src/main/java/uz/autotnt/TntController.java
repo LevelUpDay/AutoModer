@@ -10,6 +10,7 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.component.DataComponentTypes;
@@ -35,7 +36,10 @@ import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 import org.lwjgl.glfw.GLFW;
 import uz.spearlunger.Config;
+import uz.autocpvp.Blast;
 import uz.spearlunger.Guard;
+import uz.spearlunger.PacketGate;
+import uz.spearlunger.TargetMotion;
 import uz.spearlunger.InvHelper;
 import uz.spearlunger.Rotations;
 import uz.spearlunger.gui.Module;
@@ -48,7 +52,8 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * Yagona rejim: rail (sariq/oddiy/detector - farqi yo'q) qo'lda, o'ng tugmani yerga qarab bosib turasiz -
+ * Nishon rejimi (tugma yoki Auto PvP): yaqindagi dushman oyog'iga o'zi rail + cart qo'yib portlatadi.
+ * Qo'l rejimi: rail (sariq/oddiy/detector - farqi yo'q) qo'lda, o'ng tugmani yerga qarab bosib turasiz -
  * rail qo'yilgani bilanoq (vanilla UseBlockCallback) o'zi TNT minecart qo'yadi, kerak bo'lsa yo'liga olov
  * qo'yadi va (kamonda Flame bo'lmasa) kamondan otib yoqadi - hammasi portlagunga qadar. O'ng tugmani
  * qo'yib yuborsangiz, hali bajarilmagan qadamlar (joylashtirish/otish) bekor qilinadi - faqat
@@ -102,7 +107,16 @@ public class TntController {
             AutoTntConfig.save();
             say(p, cfg.enabled ? "§aAuto TNT Cart: ON" : "§cAuto TNT Cart: OFF", true);
         }
-        if (!cfg.enabled) {
+        while (AutoTntClient.keyTarget.wasPressed()) {
+            if (!cfg.enabled || client.currentScreen != null) continue;
+            LivingEntity t = aimed(client, p);
+            String err = t == null ? Lang.t("yaqinda o'yinchi yo'q") : attack(client, p, t, cfg.p().maxSelf, true);
+            if (err != null) {
+                say(p, "§cAuto TNT: " + err, true);
+                bad(p);
+            }
+        }
+        if (!cfg.enabled && !auto) {
             pendingRail = null;
             if (!steps.isEmpty()) cancelSteps();
             if (drawing) {
@@ -114,7 +128,7 @@ public class TntController {
         // O'ng tugma qo'yib yuborilsa - hali bajarilmagan qadamlar (joylashtirish/otish) bekor qilinadi.
         // Haqiqiy (fizik) sichqoncha holatini tekshiramiz - o'zimiz useKey'ni mantiqan false/true qilib
         // qo'yganimiz (flint/kamonni avtomatik boshqarish uchun) bunga ta'sir qilmaydi.
-        boolean rightDown = rightMouseHeld(client) || drawing;
+        boolean rightDown = rightMouseHeld(client) || drawing || auto;
         if (!rightDown) {
             if (pendingRail != null) pendingRail = null;
             if (!steps.isEmpty()) abortSteps(p);
@@ -124,7 +138,7 @@ public class TntController {
             if (client.world.getBlockState(pendingRail).isIn(BlockTags.RAILS)) {
                 BlockPos rp = pendingRail;
                 pendingRail = null;
-                String err = planRail(client, p, rp);
+                String err = planManual(client, p, rp);
                 if (err != null) {
                     say(p, "§cAuto TNT: " + err, false);
                     bad(p);
@@ -190,153 +204,329 @@ public class TntController {
         return ActionResult.PASS;
     }
 
-    private String planRail(MinecraftClient c, ClientPlayerEntity p, BlockPos rail) {
-        List<int[]> swaps = new ArrayList<>();
-        String err = planRailInner(c, p, rail, swaps);
-        if (err != null && AutoTntConfig.get().restoreInventory) restoreSwaps(c, p, swaps);
+    // ------------------------------------------------------------ yoqish usuli
+    /** TNT minecart'ni vanilla'da faqat shular portlatadi: yonayotgan o'q yoki tok berilgan activator rail. */
+    private enum Shot { CROSSBOW, FLAME_BOW, BOW, REDSTONE }
+
+    private static final Predicate<ItemStack> FIRE = s -> s.isOf(Items.FLINT_AND_STEEL) || s.isOf(Items.FIRE_CHARGE);
+    private static final Predicate<ItemStack> FLAME = s -> s.isOf(Items.BOW) && hasEnchant(s, "flame");
+    private static final Predicate<ItemStack> LOADED = s -> {
+        ChargedProjectilesComponent cp = s.isOf(Items.CROSSBOW) ? s.get(DataComponentTypes.CHARGED_PROJECTILES) : null;
+        return cp != null && !cp.isEmpty() && cp.getProjectiles().get(0).isIn(ItemTags.ARROWS);
+    };
+    /** Bitta qadam bajarilmadi - qolgan haqiqiy amallar o'tkazib yuboriladi, narsalar joyiga qaytadi. */
+    private boolean broken = false;
+    /** Nishon rejimi (tugma yoki Auto PvP): o'ng tugma bosib turilishi shart emas. */
+    private boolean auto = false;
+    private boolean useInv = true;
+
+    private boolean skip() { return aborting || broken; }
+
+    private boolean have(ClientPlayerEntity p, Predicate<ItemStack> item) {
+        for (int i = 0; i < (useInv ? 36 : 9); i++) if (item.test(p.getInventory().getStack(i))) return true;
+        return false;
+    }
+
+    /** Bor narsalar bilan mumkin bo'lgan usullar, tezidan boshlab. */
+    private List<Shot> shots(ClientPlayerEntity p, AutoTntConfig.Profile cf, boolean activator) {
+        int mode = Math.floorMod(cf.ignition, 4);
+        List<Shot> l = new ArrayList<>();
+        boolean fire = have(p, FIRE);
+        if ((mode == 0 || mode == 2) && fire && have(p, LOADED)) l.add(Shot.CROSSBOW);
+        if (mode < 2 && arrows(p) && have(p, FLAME)) l.add(Shot.FLAME_BOW);
+        if (mode < 2 && arrows(p) && fire && have(p, s -> s.isOf(Items.BOW))) l.add(Shot.BOW);
+        if ((mode == 0 || mode == 3) && activator && have(p, s -> s.isOf(Items.REDSTONE_BLOCK))) l.add(Shot.REDSTONE);
+        return l;
+    }
+
+    private static boolean arrows(ClientPlayerEntity p) {
+        if (p.getAbilities().creativeMode || p.getOffHandStack().isIn(ItemTags.ARROWS)) return true;
+        for (int i = 0; i < 36; i++) if (p.getInventory().getStack(i).isIn(ItemTags.ARROWS)) return true;
+        return false;
+    }
+
+    /** O'q tezligi portlashni kuchaytiradi (vanilla: 4 + tasodifiy 0..1.5 * tezlik); luck: 0.5 - o'rtacha, 1 - eng kuchlisi. */
+    private static float power(Shot shot, int pull, double luck) {
+        double v = shot == Shot.REDSTONE ? 0 : shot == Shot.CROSSBOW ? 3.15 : BowItem.getPullProgress(pull) * 3.0;
+        return (float) (4 + 1.5 * v * luck);
+    }
+
+    private static Vec3d boom(BlockPos rail) { return Vec3d.ofBottomCenter(rail).add(0, 0.0625, 0); }
+
+    /** Shu portlash bizga ortiqcha zarar beradimi: limit (yarim yurak, 0 = faqat o'ldirmasa bas). Totem bo'lsa o'lim hisobga olinmaydi. */
+    private static boolean tooRisky(ClientWorld w, ClientPlayerEntity p, BlockPos rail, Shot shot, int limit) {
+        int pull = Math.max(4, AutoTntConfig.get().bowPullTicks);
+        if (limit > 0 && Blast.damage(w, boom(rail), p, power(shot, pull, 0.5)) > limit) return true;
+        float d = Blast.damage(w, boom(rail), p, power(shot, pull, 1));
+        return !p.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING) && d >= p.getHealth() + p.getAbsorptionAmount() - 1;
+    }
+
+    /** O'q olovdan o'tishi uchun: rail'ning biz tomondagi qo'shni blokiga olov. */
+    private static BlockPos fireBase(ClientWorld w, ClientPlayerEntity p, BlockPos rail, double reach) {
+        Vec3d eye = p.getEyePos();
+        BlockPos b = rail.down().offset(horizDir(eye.x - (rail.getX() + 0.5), eye.z - (rail.getZ() + 0.5)));
+        if (!canPlaceOnTop(w, b) || p.getBoundingBox().intersects(new Box(b.up())) || eye.distanceTo(top(w, b)) > reach) return null;
+        return sees(w, p, b) ? b : null;
+    }
+
+    private static boolean sees(ClientWorld w, ClientPlayerEntity p, BlockPos base) {
+        Vec3d to = top(w, base), eye = p.getEyePos();
+        BlockHitResult hit = w.raycast(new RaycastContext(eye, to.add(to.subtract(eye).normalize().multiply(0.1)),
+                RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, p));
+        return hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(base) && hit.getSide() == Direction.UP;
+    }
+
+    // ------------------------------------------------------------ nishon rejimi
+    /** Dushman oyog'iga rail + TNT minecart qo'yib portlatadi. true = boshlandi. maxSelf - bizga eng ko'p zarar. */
+    public boolean engage(MinecraftClient c, ClientPlayerEntity p, LivingEntity t, int maxSelf, boolean inventory) {
+        return attack(c, p, t, maxSelf, inventory) == null;
+    }
+
+    /** Auto PvP o'chdi - boshlaganini to'xtatadi. */
+    public void dismiss() {
+        if (auto && MinecraftClient.getInstance().player != null && !steps.isEmpty()) cancelSteps();
+    }
+
+    private String attack(MinecraftClient c, ClientPlayerEntity p, LivingEntity t, int maxSelf, boolean inventory) {
+        if (!steps.isEmpty() || c.currentScreen != null || p.isUsingItem()) return Lang.t("hozir band");
+        useInv = inventory;
+        AutoTntConfig cfg = AutoTntConfig.get();
+        AutoTntConfig.Profile cf = cfg.p();
+        if (!have(p, s -> s.isOf(Items.TNT_MINECART))) return Lang.t("TNT minecart yo'q (hotbar/inventar)");
+        boolean activator = have(p, s -> s.isOf(Items.ACTIVATOR_RAIL));
+        if (!have(p, s -> s.isIn(ItemTags.RAILS))) return Lang.t("rail yo'q (hotbar/inventar)");
+        List<Shot> can = shots(p, cf, activator);
+        if (can.isEmpty()) return Lang.t(NO_FIRE);
+        // arbalet o'qi tez - portlash juda kuchli, yaqindan o'zimizni ham o'ldirishi mumkin: unda kamonga o'tamiz
+        Shot shot = null;
+        BlockPos spot = null;
+        for (int i = 0; i < can.size() && spot == null; i++) spot = spot(c, p, t, cf, shot = can.get(i), maxSelf);
+        if (spot == null) return Lang.t("mos joy yo'q (uzoq, yaqin yoki o'zingizga zarar ko'p)");
+        auto = true;
+        String err = planRail(c, p, spot, shot, true);
+        if (err != null) auto = false;
         return err;
     }
 
+    private static final String NO_FIRE = "yoqadigan narsa yo'q: Flame kamon, kamon/o'qlangan arbalet + flint yoki activator rail + redstone block";
+
+    /** Dushmanga eng ko'p, bizga kam zarar beradigan katak. */
+    private BlockPos spot(MinecraftClient c, ClientPlayerEntity p, LivingEntity t, AutoTntConfig.Profile cf, Shot shot, int maxSelf) {
+        ClientWorld w = c.world;
+        Vec3d at = cf.predictTarget ? TargetMotion.predict(w, t, TargetMotion.latency(c) + cf.lookaheadTicks) : t.getEntityPos();
+        double reach = Math.min(cf.reachTenths / 10.0, p.getBlockInteractionRange());
+        float power = power(shot, Math.max(4, AutoTntConfig.get().bowPullTicks), 0.5);
+        Box now = t.getBoundingBox().expand(0.35), then = now.offset(at.subtract(t.getEntityPos()));
+        Vec3d eye = p.getEyePos();
+        BlockPos mid = BlockPos.ofFloored(at.x, at.y + 0.2, at.z), best = null;
+        double most = 3;   // bundan kam zarar uchun TNT sarflamaymiz
+        for (BlockPos q : BlockPos.iterate(mid.add(-2, -1, -2), mid.add(2, 1, 2))) {
+            boolean rail = w.getBlockState(q).isIn(BlockTags.RAILS);
+            if (!rail && !canPlaceOnTop(w, q.down())) continue;
+            BlockPos b = q.toImmutable(), click = rail ? b : b.down();
+            if (eye.distanceTo(top(w, click)) > reach || boom(b).distanceTo(p.getEntityPos()) < cf.minSelfDistTenths / 10.0) continue;
+            if (!sees(w, p, click) || t.getBoundingBox().raycast(eye, top(w, click)).isPresent()) continue;
+            if (shot != Shot.FLAME_BOW && shot != Shot.REDSTONE && fireBase(w, p, b, reach) == null) continue;
+            // o'q avval odamning o'ziga tegib qolmasin: cart uning oldida yoki yonida bo'lsin
+            if (shot != Shot.REDSTONE && (blocks(now, eye, b) || blocks(then, eye, b))) continue;
+            if (tooRisky(w, p, b, shot, maxSelf) || cf.friendRadius > 0 && nearFriend(w, Vec3d.ofCenter(b), cf.friendRadius)) continue;
+            double hurt = Blast.damage(w, boom(b).subtract(at).add(t.getEntityPos()), t, power) - 0.4 * Blast.damage(w, boom(b), p, power);
+            if (hurt > most) {
+                most = hurt;
+                best = b;
+            }
+        }
+        return best;
+    }
+
+    /** O'q cart'ga yetguncha shu gavdaga tegadimi. */
+    private static boolean blocks(Box body, Vec3d eye, BlockPos rail) {
+        Vec3d cart = boom(rail).add(0, 0.25, 0);
+        return body.contains(eye) || body.raycast(eye, cart.add(eye.subtract(cart).normalize().multiply(0.5))).isPresent();
+    }
+
+    /** Tugma: pritselga eng yaqin (qo'l yetadigan) o'yinchi. */
+    private LivingEntity aimed(MinecraftClient c, ClientPlayerEntity p) {
+        LivingEntity best = null;
+        double most = 0.3;   // ~70 gradus ichida
+        for (PlayerEntity e : c.world.getPlayers()) {
+            if (e == p || !e.isAlive() || e.isSpectator() || e.isCreative() || Friends.is(e) || e.distanceTo(p) > 7) continue;
+            double dot = e.getBoundingBox().getCenter().subtract(p.getEyePos()).normalize().dotProduct(p.getRotationVec(1f));
+            if (dot > most) {
+                most = dot;
+                best = e;
+            }
+        }
+        return best;
+    }
+
+    // ------------------------------------------------------------ reja
+    private String planRail(MinecraftClient c, ClientPlayerEntity p, BlockPos rail, Shot shot, boolean placeRail) {
+        List<int[]> swaps = new ArrayList<>();
+        String err = planRailInner(c, p, rail, shot, placeRail, swaps);
+        if (err != null) {
+            steps.clear();
+            if (AutoTntConfig.get().restoreInventory) restoreSwaps(c, p, swaps);
+        }
+        return err;
+    }
+
+    /** O'yinchi qo'ygan rail. */
+    private String planManual(MinecraftClient c, ClientPlayerEntity p, BlockPos rail) {
+        AutoTntConfig.Profile cf = AutoTntConfig.get().p();
+        useInv = true;
+        auto = false;
+        boolean activator = c.world.getBlockState(rail).isOf(Blocks.ACTIVATOR_RAIL);
+        if (Math.floorMod(cf.ignition, 4) == 3 && !activator) return Lang.t("olov rejimi Activator: activator rail qo'ying");
+        List<Shot> can = shots(p, cf, activator);
+        if (can.isEmpty()) return Lang.t(NO_FIRE);
+        for (Shot shot : can) if (!tooRisky(c.world, p, rail, shot, cf.maxSelf)) return planRail(c, p, rail, shot, false);
+        return Lang.t("juda yaqin - portlash o'zingizga ko'p zarar beradi");
+    }
+
     /**
-     * Qo'yilgan rail ustiga TNT minecart qo'yadi, keyin:
-     *  - kamonda Flame bo'lsa: shunchaki cartga otadi (yonayotgan o'q cartni darhol portlatadi);
-     *  - Flame bo'lmasa: cart oldiga (siz tomonga) flint bilan olov qo'yadi, o'q olovdan o'tib yonadi va cartga tegadi;
-     *  - kamon/o'q bo'lmasa: cartni flint bilan yoqadi.
+     * Qadamlar: (rail) -> TNT minecart (bir nechta bo'lsa hammasi bitta rail ustiga, bittasi portlasa qolganlari ham) ->
+     * kerak bo'lsa o'q yo'liga olov -> otish yoki redstone block. Cart'ni ekranda ko'rishni kutmaymiz: joyi ma'lum,
+     * paketlar esa serverga tartib bilan yetadi - ping katta bo'lsa ham tez.
      */
-    private String planRailInner(MinecraftClient c, ClientPlayerEntity p, BlockPos rail, List<int[]> swaps) {
+    private String planRailInner(MinecraftClient c, ClientPlayerEntity p, BlockPos rail, Shot shot, boolean placeRail, List<int[]> swaps) {
         AutoTntConfig cfg = AutoTntConfig.get();
         AutoTntConfig.Profile cf = cfg.p();
         final Config.AntiCheat ac = Config.get().ac();
         ClientWorld w = c.world;
         final float origYaw = p.getYaw(), origPitch = p.getPitch();
-        final int mode = Math.floorMod(cf.ignition, 4);
         final int original = p.getInventory().getSelectedSlot();
         boolean[] reserved = new boolean[9];
         reserved[original] = true;
+        broken = false;
         // o'ng tugma bosib turilsa vanilla boshqa narsani (flint, kamon) ishlatib yubormasin
         c.options.useKey.setPressed(false);
 
-        if (cf.friendRadius > 0 && nearFriend(w, Vec3d.ofCenter(rail), cf.friendRadius)) {
-            return Lang.t("portlash joyi yaqinida do'st bor");
+        if (cf.friendRadius > 0 && nearFriend(w, Vec3d.ofCenter(rail), cf.friendRadius)) return Lang.t("portlash joyi yaqinida do'st bor");
+        double reach = Math.min(cf.reachTenths / 10.0, p.getBlockInteractionRange());
+        boolean fire = shot == Shot.BOW || shot == Shot.CROSSBOW;
+        final BlockPos fireAt = fire ? fireBase(w, p, rail, reach) : null;
+        if (fire && fireAt == null) return Lang.t("rail oldida olov uchun joy yo'q");
+        BlockPos power = null;
+        if (shot == Shot.REDSTONE) {
+            Direction toMe = horizDir(p.getX() - (rail.getX() + 0.5), p.getZ() - (rail.getZ() + 0.5));
+            for (Direction d : new Direction[] { toMe, toMe.rotateYClockwise(), toMe.rotateYCounterclockwise() }) {
+                BlockPos b = rail.down().offset(d);
+                if (canPlaceOnTop(w, b) && sees(w, p, b) && !p.getBoundingBox().intersects(new Box(b.up()))) { power = b; break; }
+            }
+            if (power == null) return Lang.t("redstone block uchun joy yo'q");
         }
-        if (mode == 3 && !w.getBlockState(rail).isOf(Blocks.ACTIVATOR_RAIL)) {
-            return Lang.t("olov rejimi Activator: activator rail qo'ying");
+
+        // narsalar: avval hammasi hotbar'da bo'lsin
+        final boolean needRail = placeRail && !w.getBlockState(rail).isIn(BlockTags.RAILS);
+        int railSlot = -1, fireSlot = -1;
+        if (needRail) {
+            railSlot = ensure(c, p, swaps, shot == Shot.REDSTONE ? s -> s.isOf(Items.ACTIVATOR_RAIL) : s -> s.isIn(ItemTags.RAILS), reserved);
+            if (railSlot < 0) return Lang.t("rail yo'q (hotbar/inventar)");
         }
         final int cartSlot = ensure(c, p, swaps, Items.TNT_MINECART, reserved);
         if (cartSlot < 0) return Lang.t("TNT minecart yo'q (hotbar/inventar)");
-
-        int bowSlot = -1;
-        boolean flame = false;
-        if (cfg.railBow && mode != 3) {
-            bowSlot = ensure(c, p, swaps, Items.BOW, reserved);
-            if (bowSlot >= 0) {
-                ItemStack bow = p.getInventory().getStack(bowSlot);
-                if (p.getProjectileType(bow).isEmpty() && !p.getAbilities().creativeMode) {
-                    say(p, Lang.t("§eAuto TNT: o'q yo'q, kamonsiz yoqaman."), false);
-                    bowSlot = -1;
-                } else {
-                    flame = hasEnchant(bow, "flame");
-                }
-            }
+        if (fire) {
+            fireSlot = ensure(c, p, swaps, FIRE, reserved);
+            if (fireSlot < 0) return Lang.t(NO_FIRE);
         }
-        final boolean useBow = bowSlot >= 0;
+        int shotSlot = ensure(c, p, swaps, shot == Shot.CROSSBOW ? LOADED : shot == Shot.FLAME_BOW ? FLAME
+                : shot == Shot.BOW ? s -> s.isOf(Items.BOW) : s -> s.isOf(Items.REDSTONE_BLOCK), reserved);
+        if (shotSlot < 0) return Lang.t(NO_FIRE);
 
-        Item igniter = null;
-        if ((mode == 0 || mode == 2) && !(useBow && flame)) igniter = mode == 2 ? Items.FIRE_CHARGE : Items.FLINT_AND_STEEL;
-        else if (mode == 1) igniter = Items.FLINT_AND_STEEL;
-        int ignSlot = -1;
-        if (igniter != null) {
-            ignSlot = ensure(c, p, swaps, igniter, reserved);
-            if (ignSlot < 0) {
-                return (igniter == Items.FIRE_CHARGE ? "fire charge" : "flint and steel") + Lang.t(" yo'q (hotbar/inventar)")
-                        + (useBow ? Lang.t(", kamonda Flame ham yo'q") : "");
-            }
+        if (needRail) {
+            addUse(c, p, railSlot, rail.down());
+            int[] waited = {0};
+            steps.add(() -> {
+                if (skip() || w.getBlockState(rail).isIn(BlockTags.RAILS)) return true;
+                if (++waited[0] < 10) return false;
+                give(p, "§eRail qo'yilmadi.");
+                return true;
+            });
         }
-        int redSlot = -1;
-        if (mode == 3) {
-            redSlot = ensure(c, p, swaps, Items.REDSTONE_BLOCK, reserved);
-            if (redSlot < 0) return Lang.t("redstone block yo'q (hotbar/inventar)");
-        }
-
-        // olovni o'q yo'liga (cart va siz orasidagi blokka) qo'yamiz
-        Vec3d eye = p.getEyePos();
-        Direction toMe = horizDir(eye.x - (rail.getX() + 0.5), eye.z - (rail.getZ() + 0.5));
-        BlockPos fireBase = rail.down().offset(toMe);
-        boolean onPath = igniter != null && mode != 1 && useBow
-                && canPlaceOnTop(w, fireBase)
-                && !p.getBoundingBox().intersects(new Box(fireBase.up()))
-                && eye.distanceTo(Vec3d.ofCenter(fireBase.up())) <= cf.reachTenths / 10.0;
-
-        // ---- qadamlar (zanjir: cartCount > 1 bo'lsa, har safar oldingisi portlab bo'lguncha kutib, yana qo'yadi)
         int carts = Math.max(1, cf.cartCount);
-        for (int i = 0; i < carts; i++) {
-            if (i > 0) steps.add(new WaitClearStep(c, p, rail));
-            addUse(c, p, cartSlot, rail);
-            if (igniter != null) {
-                if (onPath) addUse(c, p, ignSlot, fireBase);
-                else steps.add(new WaitCartStep(c, p, rail, ignSlot));
-            }
-            if (mode == 3) {
-                BlockPos cand = null;
-                for (Direction d : new Direction[] { toMe.getOpposite(), toMe.rotateYClockwise(), toMe.rotateYCounterclockwise(), toMe }) {
-                    if (canPlaceOnTop(w, rail.down().offset(d))) { cand = rail.down().offset(d); break; }
-                }
-                if (cand != null) addUse(c, p, redSlot, cand);
-                else steps.add(() -> { say(p, Lang.t("§eRedstone block qo'yib bo'lmadi (joy mos emas)."), false); return true; });
-            }
-            if (useBow) steps.add(new BowShotStep(c, p, bowSlot, rail, Math.max(4, cfg.bowPullTicks)));
-        }
+        for (int i = 0; i < carts; i++) addUse(c, p, cartSlot, rail);
+        if (fire) addUse(c, p, fireSlot, fireAt);
+        if (shot == Shot.REDSTONE) addUse(c, p, shotSlot, power);
+        else steps.add(new ShotStep(c, p, shotSlot, rail, shot == Shot.CROSSBOW, Math.max(4, cfg.bowPullTicks)));
 
-        if (ac.restoreView && (ac.placeLook || useBow)) {
-            steps.add(() -> Rotations.turn(p, origYaw, origPitch));
-        }
+        if (ac.restoreView) steps.add(() -> aborting || Rotations.turn(p, origYaw, origPitch));
         steps.add(() -> {
             if (cfg.restoreInventory) restoreSwaps(c, p, swaps);
             InvHelper.select(p, original);
+            auto = false;
             return true;
         });
-
-        say(p, "§aAuto TNT" + (carts > 1 ? " x" + carts : "")
-                + (useBow ? (flame ? Lang.t(" (Flame kamon)") : onPath ? Lang.t(" (olov + kamon)") : Lang.t(" (flint + kamon)")) : ""), true);
+        say(p, "§aAuto TNT" + (carts > 1 ? " x" + carts : "") + " §7(" + Lang.t(shotName(shot)) + ")", true);
         ok(p);
         return null;
     }
 
-    /** Cart paydo bo'lishini kutadi, unga qarab kamonni qisqa tortadi va qo'yib yuboradi. */
-    private class BowShotStep implements Step {
+    static String shotName(Enum<?> shot) {
+        return shot == Shot.CROSSBOW ? "olov + arbalet" : shot == Shot.FLAME_BOW ? "Flame kamon" : shot == Shot.BOW ? "olov + kamon" : "activator + redstone";
+    }
+
+    /** HUD: hozir nima bilan yoqadi (yo'q bo'lsa null). */
+    String ready(ClientPlayerEntity p) {
+        useInv = true;
+        List<Shot> can = shots(p, AutoTntConfig.get().p(), have(p, x -> x.isOf(Items.ACTIVATOR_RAIL)));
+        return can.isEmpty() ? null : shotName(can.get(0));
+    }
+
+    private void give(ClientPlayerEntity p, String why) {
+        broken = true;
+        say(p, Lang.t(why), false);
+        bad(p);
+    }
+
+    /** Cart turgan joyga kamonni qisqa tortib yoki o'qlangan arbaletdan otadi. */
+    private class ShotStep implements Step {
         private final MinecraftClient c;
         private final ClientPlayerEntity p;
         private final int slot;
-        private final BlockPos railPos;
+        private final BlockPos rail;
+        private final boolean cross;
         private final int pull;
-        private int phase = 0;
-        private int t = 0;
-        private Vec3d target = null;
+        private int phase = 0, t = 0, shots = 0;
 
-        BowShotStep(MinecraftClient c, ClientPlayerEntity p, int slot, BlockPos railPos, int pull) {
-            this.c = c; this.p = p; this.slot = slot; this.railPos = railPos; this.pull = pull;
+        ShotStep(MinecraftClient c, ClientPlayerEntity p, int slot, BlockPos rail, boolean cross, int pull) {
+            this.c = c; this.p = p; this.slot = slot; this.rail = rail; this.cross = cross; this.pull = pull;
         }
 
         @Override
         public boolean run() {
-            if (aborting) { release(); return true; }
-            List<Entity> found = c.world.getEntitiesByClass(Entity.class, new Box(railPos).expand(0.8),
-                    e -> e.getType() == EntityType.TNT_MINECART);
-            if (!found.isEmpty()) target = found.get(0).getBoundingBox().getCenter().add(0, -0.1, 0);
-            if (target == null) {
-                if (++t > 40) {
-                    say(p, Lang.t("§eMinecart paydo bo'lmadi, otilmadi."), false);
-                    return true;
-                }
-                return false;
+            if (skip()) {
+                if (phase == 1) release();
+                return true;
             }
+            if (phase == 2) {   // o'q yetib borib portladimi; yo'q bo'lsa yana otamiz
+                boolean there = !c.world.getEntitiesByClass(Entity.class, new Box(rail).expand(0.8), e -> e.getType() == EntityType.TNT_MINECART).isEmpty();
+                if (++t < 6 + TargetMotion.latency(c)) return !there && t > 3 + TargetMotion.latency(c);
+                if (!there || shots >= 3 || !arrows(p)) return true;
+                phase = 0;
+                t = 0;
+            }
+            List<Entity> found = c.world.getEntitiesByClass(Entity.class, new Box(rail).expand(0.8), e -> e.getType() == EntityType.TNT_MINECART);
+            Vec3d target = found.isEmpty() ? boom(rail).add(0, 0.25, 0) : found.get(0).getBoundingBox().getCenter().add(0, -0.1, 0);
             int use = phase == 1 ? Math.max(pull, p.getItemUseTime()) : pull;
-            float[] aim = bowAim(p.getEyePos(), target, BowItem.getPullProgress(use) * 3.0);
+            float[] aim = bowAim(p.getEyePos(), target, cross ? 3.15 : BowItem.getPullProgress(use) * 3.0);
             boolean aimed = Rotations.turn(p, aim[0], aim[1], 1.5f);
             if (phase == 0) {
-                if (!aimed && ++t < 60) return false;
-                InvHelper.select(p, slot);
-                c.interactionManager.interactItem(p, Hand.MAIN_HAND);
+                if (p.getInventory().getSelectedSlot() != slot) {   // tanlash va tortish alohida tickda
+                    InvHelper.select(p, slot);
+                    return false;
+                }
+                if (c.currentScreen != null || !PacketGate.idle()) return false;   // paketlar navbatda - tortish vaqti serverda qisqarib qolardi
+                if (cross) {
+                    if (!aimed || t++ == 0) {
+                        if (t > 60) give(p, "§eNishonga olib bo'lmadi.");
+                        return broken;
+                    }
+                    c.interactionManager.interactItem(p, Hand.MAIN_HAND);
+                    p.swingHand(Hand.MAIN_HAND);
+                    return true;
+                }
+                c.interactionManager.interactItem(p, Hand.MAIN_HAND);   // burilayotganda ham tortila beradi
                 c.options.useKey.setPressed(true);   // aks holda vanilla kamonni darhol qo'yib yuboradi
                 drawing = true;
                 phase = 1;
@@ -346,13 +536,16 @@ public class TntController {
             if (!p.isUsingItem() || !p.getActiveItem().isOf(Items.BOW)) {
                 if (++t <= 3) return false;
                 release();
-                say(p, Lang.t("§eKamon tortilmadi."), false);
+                give(p, "§eKamon tortilmadi.");
                 return true;
             }
-            if (p.getItemUseTime() < pull || (!aimed && p.getItemUseTime() < pull + 20)) return false;
+            if (p.getItemUseTime() < pull || !aimed && p.getItemUseTime() < pull + 30) return false;
             release();
             c.interactionManager.stopUsingItem(p);
-            return true;
+            shots++;
+            phase = 2;
+            t = 0;
+            return false;
         }
 
         private void release() {
@@ -473,7 +666,7 @@ public class TntController {
     private void addUse(MinecraftClient c, ClientPlayerEntity p, int slot, BlockPos base) {
         if (Config.get().ac().placeLook) {
             steps.add(() -> {
-                if (aborting) return true;
+                if (skip()) return true;
                 Vec3d point = top(c.world, base);
                 Vec3d eye = p.getEyePos();
                 return Rotations.turn(p, Rotations.yawTo(eye, point), Rotations.pitchTo(eye, point));
@@ -481,74 +674,17 @@ public class TntController {
         }
         int[] tries = {0};
         steps.add(() -> {
-            if (aborting) return true;
+            if (skip()) return true;
+            if (c.currentScreen != null) return false;
             BlockHitResult hit = new BlockHitResult(top(c.world, base), Direction.UP, base, false);
             // pritsel hali aynan shu yuzada emas (yoki juda tez) - kutamiz; umuman bo'lmasa bu qadam tashlab ketiladi
-            if (!Guard.canPlace(c, p, hit)) return ++tries[0] >= 20;
+            if (!Guard.canPlace(c, p, hit)) {
+                if (++tries[0] >= 25) give(p, "§ePritsel blokka tushmadi - to'xtatildi.");
+                return broken;
+            }
             useOnBlock(c, p, slot, base);
             return true;
         });
-    }
-
-    /** Minecart paydo bo'lishini kutib, unga flint and steel ishlatadi. */
-    private class WaitCartStep implements Step {
-        private final MinecraftClient c;
-        private final ClientPlayerEntity p;
-        private final BlockPos railPos;
-        private final int slot;
-        private int waited = 0;
-
-        WaitCartStep(MinecraftClient c, ClientPlayerEntity p, BlockPos railPos, int slot) {
-            this.c = c; this.p = p; this.railPos = railPos; this.slot = slot;
-        }
-
-        @Override
-        public boolean run() {
-            if (aborting) return true;
-            List<Entity> found = c.world.getEntitiesByClass(Entity.class, new Box(railPos).expand(0.8),
-                    e -> e.getType() == EntityType.TNT_MINECART);
-            if (found.isEmpty()) {
-                if (++waited > 40) {
-                    say(p, Lang.t("§eMinecart paydo bo'lmadi, yoqilmadi."), false);
-                    return true;
-                }
-                return false;
-            }
-            Entity cart = found.get(0);
-            if (Config.get().ac().placeLook) {
-                Vec3d eye = p.getEyePos(), to = cart.getBoundingBox().getCenter();
-                if (!Rotations.turn(p, Rotations.yawTo(eye, to), Rotations.pitchTo(eye, to)) && ++waited <= 60) return false;
-            }
-            InvHelper.select(p, slot);
-            c.interactionManager.interactEntity(p, cart, Hand.MAIN_HAND);
-            return true;
-        }
-    }
-
-    /** Zanjirda keyingi cartni qo'yishdan oldin, oldingisi portlab (yo'q bo'lib) bo'lguncha kutadi. Juda uzoq
-     *  kutilsa (masalan portlamagan) baribir davom etadi - keyingi qadam shunchaki ishlamay qoladi, xavfli emas. */
-    private class WaitClearStep implements Step {
-        private final MinecraftClient c;
-        private final ClientPlayerEntity p;
-        private final BlockPos railPos;
-        private int waited = 0;
-
-        WaitClearStep(MinecraftClient c, ClientPlayerEntity p, BlockPos railPos) {
-            this.c = c; this.p = p; this.railPos = railPos;
-        }
-
-        @Override
-        public boolean run() {
-            if (aborting) return true;
-            List<Entity> found = c.world.getEntitiesByClass(Entity.class, new Box(railPos).expand(0.8),
-                    e -> e.getType() == EntityType.TNT_MINECART);
-            if (found.isEmpty()) return true;
-            if (++waited > 100) {
-                say(p, Lang.t("§eOldingi minecart portlamadi, zanjir davom etmasligi mumkin."), false);
-                return true;
-            }
-            return false;
-        }
     }
 
     /** ensure() inventardan hotbar'ga ko'chirgan narsalarni joyiga qaytaradi (SWAP simmetrik). */
@@ -611,7 +747,7 @@ public class TntController {
                        boolean[] reserved) {
         int s = find(p, item);
         if (s >= 0) { reserved[s] = true; return s; }
-        if (!AutoTntConfig.get().autoRefill) return -1;
+        if (!AutoTntConfig.get().autoRefill || !useInv) return -1;
         for (int inv = 9; inv < 36; inv++) {
             if (!item.test(p.getInventory().getStack(inv))) continue;
             int target = -1;

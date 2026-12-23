@@ -6,6 +6,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
@@ -54,9 +55,16 @@ class AntiWeb {
     private int[] borrowed = null;
     private float viewYaw, viewPitch, lastYaw, lastPitch;
 
+    boolean busy() { return phase != Phase.IDLE; }
+
+    /** Har tick (modul o'chiq bo'lsa ham). */
+    void cool() { if (cooldown > 0) cooldown--; }
+
+    /** Yangi ip - oldingi urinishning dam olishi bunga tegishli emas. */
+    void fresh() { if (phase == Phase.IDLE) cooldown = 0; }
+
     /** true = shu tick band (ipdan chiqyapmiz), boshqa amal qilinmasin. */
     boolean tick(MinecraftClient c, ClientPlayerEntity p, CobwebConfig cfg) {
-        if (cooldown > 0) cooldown--;
         if (phase == Phase.IDLE) return start(c, p, cfg);
         ticks++;
         if (phase == Phase.RETURN) {
@@ -88,7 +96,8 @@ class AntiWeb {
         Phase next = Phase.POUR;
         if (slot < 0 && cfg.antiWebPearl) {
             escape = escapePoint(c.world, p);
-            if (escape != null && PearlHelper.aimAt(c, p, escape) != null) slot = pearlSlot(p);
+            if (escape != null && PearlHelper.aimAt(c, p, escape) != null
+                    && !p.getItemCooldownManager().isCoolingDown(new ItemStack(Items.ENDER_PEARL))) slot = prepare(c, p, Items.ENDER_PEARL);
             next = Phase.PEARL;
         }
         if (slot < 0) {
@@ -228,7 +237,7 @@ class AntiWeb {
 
     // ------------------------------------------------------------ topish
     /** Bizni ushlab turgan ip: avval gavdadagi, keyin oyoqdagi, keyin yondan tegib turgani. */
-    private static BlockPos touchingWeb(ClientWorld w, ClientPlayerEntity p) {
+    static BlockPos touchingWeb(ClientWorld w, ClientPlayerEntity p) {
         BlockPos feet = p.getBlockPos();
         if (isWeb(w, feet.up())) return feet.up();   // ko'z shu ichida: pastdagi ko'rinmaydi, avval shu yuviladi
         if (isWeb(w, feet)) return feet;
@@ -238,14 +247,6 @@ class AntiWeb {
             if (isWeb(w, pos)) return pos.toImmutable();
         }
         return null;
-    }
-
-    private static int pearlSlot(ClientPlayerEntity p) {
-        for (int i = 0; i < 9; i++) {
-            if (p.getInventory().getStack(i).isOf(Items.ENDER_PEARL)
-                    && !p.getItemCooldownManager().isCoolingDown(p.getInventory().getStack(i))) return i;
-        }
-        return -1;
     }
 
     /** Hotbar sloti; inventarda bo'lsa vaqtincha hotbar'ga olib keladi. */

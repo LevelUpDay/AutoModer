@@ -18,17 +18,13 @@ public class TntHud {
         ClientPlayerEntity p = c.player;
         AutoTntConfig cfg = AutoTntConfig.get();
         if (p == null || c.options.hudHidden || !cfg.hud || !cfg.enabled) return;
-        AutoTntConfig.Profile cf = cfg.p();
-
-        String[] ign = {"Auto", "Flint->cart", "Fire charge", "Activator"};
+        int rails = count(p, s -> s.isIn(ItemTags.RAILS)), carts = count(p, s -> s.isOf(Items.TNT_MINECART));
+        if (rails + carts == 0) return;   // TNT to'plami yo'q - ekran band bo'lmasin
         int x = 6, y = 6;
-        line(ctx, c, Lang.t("§6Auto TNT §7| Profil ") + (cfg.active + 1) + " §7| " + ign[Math.floorMod(cf.ignition, 4)], x, y);
+        String fire = AutoTntClient.CONTROLLER.ready(p);
+        line(ctx, c, Lang.t("§6Auto TNT §7| Profil ") + (cfg.active + 1) + " §7| " + num(rails) + " rail §7| " + num(carts) + " cart", x, y);
         y += 10;
-        line(ctx, c, "§7Hotbar: " + mark(p, cf.ignition == 3 ? s -> s.isOf(Items.ACTIVATOR_RAIL) : s -> s.isIn(ItemTags.RAILS), "Rail")
-                + " " + mark(p, s -> s.isOf(Items.TNT_MINECART), "Cart")
-                + " " + mark(p, s -> s.isOf(Items.FLINT_AND_STEEL), "Flint")
-                + " " + mark(p, s -> s.isOf(Items.CROSSBOW), "Xbow")
-                + " " + mark(p, s -> s.isOf(Items.BOW), "Bow"), x, y);
+        line(ctx, c, Lang.t("§7Yoqish: ") + (fire == null ? Lang.t("§cyo'q") : "§a" + Lang.t(fire)), x, y);
         String pv = AutoTntClient.CONTROLLER.preview(c);
         if (pv != null) {
             y += 10;
@@ -40,11 +36,11 @@ public class TntHud {
         ctx.drawTextWithShadow(c.textRenderer, Text.literal(s), x, y, 0xFFFFFFFF);
     }
 
-    private static String mark(ClientPlayerEntity p, Predicate<ItemStack> item, String name) {
-        boolean has = false;
-        for (int i = 0; i < 9; i++) {
-            if (item.test(p.getInventory().getStack(i))) { has = true; break; }
-        }
-        return (has ? "§a+" : "§c-") + name;
+    private static String num(int n) { return (n > 0 ? "§a" : "§c") + n; }
+
+    private static int count(ClientPlayerEntity p, Predicate<ItemStack> item) {
+        int n = 0;
+        for (int i = 0; i < 36; i++) if (item.test(p.getInventory().getStack(i))) n += p.getInventory().getStack(i).getCount();
+        return n;
     }
 }

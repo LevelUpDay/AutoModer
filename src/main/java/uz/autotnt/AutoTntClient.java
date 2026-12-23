@@ -22,6 +22,7 @@ public class AutoTntClient implements ClientModInitializer {
     public static KeyBinding keySettings;  // P - sozlamalar
     public static KeyBinding keyProfile;   // V - profilni almashtirish
     public static KeyBinding keyToggle;    // modulni yoqish/o'chirish (tugma berilmagan)
+    public static KeyBinding keyTarget;    // yaqindagi o'yinchi oyog'iga TNT minecart (tugma berilmagan)
     public static final TntController CONTROLLER = new TntController();
 
     @Override
@@ -35,6 +36,9 @@ public class AutoTntClient implements ClientModInitializer {
                 new KeyBinding("key.autotnt.profile", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, cat));
         keyToggle = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.autotnt.toggle", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
+
+        keyTarget = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.autotnt.target", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 
         ClientTickEvents.START_CLIENT_TICK.register(CONTROLLER::tick);
         UseBlockCallback.EVENT.register(CONTROLLER::onUseBlock);

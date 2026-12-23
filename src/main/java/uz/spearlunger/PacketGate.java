@@ -108,6 +108,9 @@ public final class PacketGate {
         return false;
     }
 
+    /** Navbat bo'sh: hozirgi amal shu tickning o'zida ketadi (kamon tortish vaqti serverda ham to'g'ri bo'lishi uchun). */
+    public static boolean idle() { return queue.isEmpty(); }
+
     /** START_CLIENT_TICK boshida (boshqa modullardan oldin) chaqiriladi. */
     public static void tick(MinecraftClient c) {
         now++;

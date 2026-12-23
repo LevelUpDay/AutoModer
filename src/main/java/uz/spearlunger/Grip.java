@@ -92,6 +92,31 @@ public final class Grip {
         return ++heldTicks > ticks;
     }
 
+    /**
+     * Jangga tayyorgarlik: inventardagi narsa hotbar'dagisidan k marta yaxshi bo'lsa (yoki hotbar'da umuman bo'lmasa) uni
+     * hotbar'ga oladi - yomonining o'rniga yoki keraksiz narsa o'rniga. true = olindi yoki hali olinyapti.
+     */
+    public boolean stock(MinecraftClient c, ClientPlayerEntity p, ToIntFunction<ItemStack> score, double k) {
+        if (invCd > 0) return true;
+        int hot = find(p, score, false), best = -1, most = 0;
+        for (int i = 9; i < 36; i++) {
+            ItemStack s = p.getInventory().getStack(i);
+            int v = s.isEmpty() ? 0 : score.applyAsInt(s);
+            if (v > most) {
+                most = v;
+                best = i;
+            }
+        }
+        if (best < 0 || hot >= 0 && most < score.applyAsInt(p.getInventory().getStack(hot)) * k) return false;
+        int to = hot >= 0 ? hot : spare(p);
+        if (hot < 0 && value(p.getInventory().getStack(to)) > 2) return false;   // hammasi kerakli
+        InvHelper.swap(c, p, best, to);
+        borrowed.addLast(new int[] {best, to});
+        invCd = 3;
+        heldSlot = -1;
+        return true;
+    }
+
     /** Olinganlarni joyiga qaytaradi va avvalgi slotga o'tadi. true = tugadi. */
     public boolean release(MinecraftClient c, ClientPlayerEntity p) {
         if (original < 0) return true;
@@ -108,22 +133,33 @@ public final class Grip {
         return true;
     }
 
-    private void fetch(MinecraftClient c, ClientPlayerEntity p, int slot) {
+    /** Hotbar'dagi narsa jangda qanchalik kerak: 0 bo'sh, 2 keraksiz, 5 kerakli, 8 qurol/totem. */
+    private static int value(ItemStack s) {
+        String id = id(s);
+        return s.isEmpty() ? 0
+                : id.endsWith("_sword") || id.endsWith("_axe") || id.endsWith("_spear") || id.equals("mace")
+                || id.contains("totem") ? 8
+                : id.contains("golden_apple") || id.contains("bucket") || id.contains("bow") || id.contains("pearl")
+                || id.equals("wind_charge") || id.equals("elytra") || id.contains("crystal") || id.equals("obsidian")
+                || id.equals("cobweb") || id.contains("potion") || id.equals("tnt_minecart") || id.equals("trident")
+                || id.contains("rail") || id.equals("flint_and_steel") || id.equals("shield") ? 5 : 2;
+    }
+
+    private int spare(ClientPlayerEntity p) {
         int best = 8, bestScore = 99;
         for (int i = 0; i < 9; i++) {
-            ItemStack s = p.getInventory().getStack(i);
-            String id = id(s);
-            int score = s.isEmpty() ? 0
-                    : id.endsWith("_sword") || id.endsWith("_axe") || id.endsWith("_spear") || id.equals("mace")
-                    || id.contains("totem") ? 8
-                    : id.contains("golden_apple") || id.contains("bucket") || id.contains("bow") || id.contains("pearl")
-                    || id.equals("wind_charge") || id.equals("elytra") ? 5 : 2;
+            int score = value(p.getInventory().getStack(i));
             for (int[] b : borrowed) if (b[1] == i) score += 50;
             if (score < bestScore) {
                 bestScore = score;
                 best = i;
             }
         }
+        return best;
+    }
+
+    private void fetch(MinecraftClient c, ClientPlayerEntity p, int slot) {
+        int best = spare(p);
         InvHelper.swap(c, p, slot, best);
         borrowed.addLast(new int[] {slot, best});
         invCd = 3;

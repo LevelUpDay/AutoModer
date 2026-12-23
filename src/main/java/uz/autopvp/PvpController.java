@@ -15,6 +15,7 @@ import net.minecraft.component.type.AttributeModifiersComponent;
 import net.minecraft.component.type.ChargedProjectilesComponent;
 import net.minecraft.component.type.FoodComponent;
 import net.minecraft.component.type.PotionContentsComponent;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffect;
@@ -47,7 +48,9 @@ import uz.autocpvp.AutoCpvpClient;
 import uz.autocpvp.CpvpConfig;
 import uz.autocpvp.CpvpController;
 import uz.automace.AutoMaceClient;
-import uz.autototem.TotemConfig;
+import uz.autocobweb.CobwebController;
+import uz.autotnt.AutoTntClient;
+import uz.autototem.AutoTotemClient;
 import uz.autotrident.AutoTridentClient;
 import uz.bowaim.BowAimClient;
 import uz.pearlboost.PearlBoostClient;
@@ -89,6 +92,9 @@ public class PvpController {
     /** Yemoqchi/ichmoqchi bo'lgan narsa va boshlangandagi soni. */
     private Item consuming = null;
     private int consumeCount = 0;
+    private java.util.function.ToIntFunction<ItemStack> consumeWhat = s -> 0;
+    private int prepCd = 0, armorCd = 0, tntCd = 0, webTicks = 0;
+    private boolean digging = false;
     private boolean started = false, usingKey = false, moving = false, wasEnabled = false;
     private int side = 1, sideLeft = 0, blocked = 0;
     private String status = "";
@@ -120,6 +126,7 @@ public class PvpController {
                 SpearLungerClient.CONTROLLER.dismiss(c, p);
                 PlayerChaseClient.CONTROLLER.dismiss();
                 AutoBridgeClient.CONTROLLER.dismiss();
+                AutoTntClient.CONTROLLER.dismiss();
                 tactics.clear();
                 phase = Phase.FIGHT;
                 target = null;
@@ -143,14 +150,20 @@ public class PvpController {
             bridging(c, p, cfg);
             return;
         }
+        needTotem(p, cfg);
+        // o'zimiz cobweb'da qoldik: hamma ishdan oldin chiqamiz
+        if (!tactics.busy() && SpearLungerClient.CONTROLLER.idle() && PlayerChaseClient.CONTROLLER.idle() && !AutoClutchClient.CONTROLLER.busy()
+                && !AutoTntClient.CONTROLLER.busy() && unweb(c, p, cfg)) return;
         // ishni topshirganmiz (yoki boshqa modul qutqaryapti) - tugaguncha aralashmaymiz
         if (!SpearLungerClient.CONTROLLER.idle() || !PlayerChaseClient.CONTROLLER.idle()) {
             status = SpearLungerClient.CONTROLLER.idle() ? Lang.t("uchish/pearl") : "mace/lunge";
             return;
         }
         if (AutoClutchClient.CONTROLLER.busy() || AutoMaceClient.CONTROLLER.busy() || PearlBoostClient.CONTROLLER.busy()
-                || AutoCobwebClient.CONTROLLER.busy() || AutoBridgeClient.CONTROLLER.busy() || AutoTridentClient.CONTROLLER.busy()) {
-            stopUse(c);
+                || AutoCobwebClient.CONTROLLER.busy() || AutoBridgeClient.CONTROLLER.busy() || AutoTridentClient.CONTROLLER.busy()
+                || AutoTntClient.CONTROLLER.busy()) {
+            if (AutoTntClient.CONTROLLER.busy()) status = "TNT";   // kamonni u tortyapti - tugmaga tegmaymiz
+            else stopUse(c);
             if (AutoMaceClient.CONTROLLER.busy() && target != null && !p.isOnGround()) steerTo(c, p, target.getEntityPos());
             return;
         }
@@ -190,15 +203,123 @@ public class PvpController {
             if (phase != Phase.FIGHT) stopUse(c);
             set(Phase.FIGHT);
             status = Lang.t("nishon yo'q");
-            if (++idle > 20 && grip().active()) grip().release(c, p);
+            if (armor(c, p, cfg)) return;
+            if (++idle > 40 && grip().active()) grip().release(c, p);
             return;
         }
         idle = 0;
         if (!grip().active()) grip().begin(p);
+        if (phase == Phase.FIGHT && !p.isUsingItem() && (armor(c, p, cfg) || prepare(c, p, cfg))) {
+            status = Lang.t("tayyorgarlik");
+            return;
+        }
         fight(c, p, cfg);
     }
 
+    /** Bir narsani hotbar'ga oldindan tayyorlash: ruxsat, ball va necha marta yaxshi bo'lsa almashtirilishi. */
+    private record Need(boolean on, java.util.function.ToIntFunction<ItemStack> score, double k) {}
+
+    /**
+     * Inventar ham hotbar kabi: dushman hali uzoqda ekan kerakli narsalar hotbar'ga olib qo'yiladi (jang o'rtasida inventar
+     * ochib o'tirmaslik uchun); yaqinda faqat eng zaruri - kuchliroq qurol, olma, suv. true = hozir olinyapti.
+     */
+    private boolean prepare(MinecraftClient c, ClientPlayerEntity p, PvpConfig cfg) {
+        if (!cfg.inventory || prepCd > 0 || !p.isOnGround() || AimAssistClient.CONTROLLER.swapping() && p.distanceTo(target) < 4) return false;
+        boolean far = p.distanceTo(target) > 8;
+        java.util.function.Function<Item, java.util.function.ToIntFunction<ItemStack>> is = it -> s -> s.isOf(it) ? 1 : 0;
+        boolean crystals = cfg.crystal && has(p, cfg, is.apply(Items.END_CRYSTAL));
+        boolean smash = cfg.mace && has(p, cfg, PvpController::mace);
+        Need[] needs = {
+            new Need(cfg.melee, s -> weapon(p, s), 1.08),
+            new Need(cfg.food, s -> apple(s) ? s.isOf(Items.ENCHANTED_GOLDEN_APPLE) ? 2 : 1 : 0, 9),
+            new Need(cfg.water, is.apply(Items.WATER_BUCKET), 9),
+            new Need(far && crystals, is.apply(Items.END_CRYSTAL), 9),
+            new Need(far && crystals && cfg.obsidian, is.apply(Items.OBSIDIAN), 9),
+            new Need(far && smash, PvpController::mace, 1.5),
+            new Need(far && smash, is.apply(Items.WIND_CHARGE), 9),
+            new Need(far && (cfg.pearl || cfg.retreatPearl), is.apply(Items.ENDER_PEARL), 9),
+            new Need(far && cfg.lunge, LungeController::lungeScore, 9),
+            new Need(far && cfg.potions, s -> healing(s) ? 1 : 0, 9),
+            new Need(far && cfg.ranged, s -> ranged(p, s) >= 40 ? ranged(p, s) : 0, 2),
+            new Need(far && cfg.traps, is.apply(Items.COBWEB), 9),
+        };
+        for (Need n : needs) {
+            if (!n.on || !grip().stock(c, p, n.score, n.k)) continue;
+            stopUse(c);
+            return true;
+        }
+        prepCd = 30;
+        return false;
+    }
+
+    /** Yechilib yoki sinib qolgan zirh o'rniga inventardagisini kiyadi (shift + bosish). */
+    private boolean armor(MinecraftClient c, ClientPlayerEntity p, PvpConfig cfg) {
+        if (!cfg.inventory || armorCd > 0 || target != null && p.distanceTo(target) < 5 || !p.isOnGround()) return false;
+        armorCd = 20;
+        for (EquipmentSlot es : new EquipmentSlot[] {EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.HEAD, EquipmentSlot.FEET}) {
+            if (!p.getEquippedStack(es).isEmpty()) continue;
+            int best = -1, most = 0;
+            for (int i = 0; i < 36; i++) {
+                ItemStack s = p.getInventory().getStack(i);
+                var eq = s.get(DataComponentTypes.EQUIPPABLE);
+                if (eq == null || eq.slot() != es || !s.isDamageable() || s.willBreakNextUse() || s.isOf(Items.ELYTRA)) continue;
+                int q = Grip.quality(s);
+                if (q > most) {
+                    most = q;
+                    best = i;
+                }
+            }
+            if (best < 0) continue;
+            InvHelper.quickMove(c, p, best < 9 ? 36 + best : best);
+            armorCd = 4;
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * O'zimiz cobweb ichidamiz: suv bilan yuvib, suvni qaytarib olamiz; suv bo'lmasa pearl; u ham bo'lmasa qilich yoki
+     * qaychi bilan kesamiz (qilich cobweb'ni yarim soniyada kesadi).
+     */
+    private boolean unweb(MinecraftClient c, ClientPlayerEntity p, PvpConfig cfg) {
+        BlockPos web = CobwebController.webOn(c.world, p);
+        if (AutoCobwebClient.CONTROLLER.busy() && web == null) return false;   // suvini yig'ib olyapti - pastda kutiladi
+        if (web == null) {
+            webTicks = 0;
+            if (digging) c.options.attackKey.setPressed(false);
+            digging = false;
+            return false;
+        }
+        status = Lang.t("cobweb'dan chiqish");
+        stopUse(c);
+        webTicks++;
+        boolean water = cfg.water && c.world.getRegistryKey() != net.minecraft.world.World.NETHER && has(p, cfg, s -> s.isOf(Items.WATER_BUCKET) ? 1 : 0);
+        boolean pearl = cfg.pearl && has(p, cfg, s -> s.isOf(Items.ENDER_PEARL) ? 1 : 0)
+                && !p.getItemCooldownManager().isCoolingDown(new ItemStack(Items.ENDER_PEARL));
+        // boshlangan bo'lsa oxirigacha: suv quyilgach paqir bo'sh, lekin uni hali qaytarib olish kerak
+        if (AutoCobwebClient.CONTROLLER.busy() || !digging && (water || pearl) && webTicks < 12) {
+            AutoCobwebClient.CONTROLLER.rescue(cfg.turnSpeed, pearl);
+            return true;
+        }
+        if (!has(p, cfg, PvpController::cutter)) return false;   // chiqolmaymiz - joyida jang qilamiz
+        Vec3d eye = p.getEyePos();
+        boolean head = web.equals(BlockPos.ofFloored(eye));
+        SmoothLook.towards(p, p.getYaw(), head ? 60 : 88, cfg.turnSpeed);
+        boolean ready = hold(c, p, cfg, PvpController::cutter, 1);
+        digging = ready && c.crosshairTarget instanceof net.minecraft.util.hit.BlockHitResult hit && hit.getType() == net.minecraft.util.hit.HitResult.Type.BLOCK
+                && c.world.getBlockState(hit.getBlockPos()).isOf(Blocks.COBWEB) || digging && ready;
+        c.options.attackKey.setPressed(digging);
+        return true;
+    }
+
+    private static int cutter(ItemStack s) {
+        return s.isOf(Items.SHEARS) ? 2 : s.isIn(net.minecraft.registry.tag.ItemTags.SWORDS) && !s.willBreakNextUse() ? 1 : 0;
+    }
+
     private void cooldowns() {
+        prepCd = Math.max(0, prepCd - 1);
+        armorCd = Math.max(0, armorCd - 1);
+        tntCd = Math.max(0, tntCd - 1);
         fleeCd = Math.max(0, fleeCd - 1);
         healCd = Math.max(0, healCd - 1);
         smashCd = Math.max(0, smashCd - 1);
@@ -224,6 +345,9 @@ public class PvpController {
     }
 
     private void letGo(MinecraftClient c) {
+        if (digging) c.options.attackKey.setPressed(false);
+        digging = false;
+        webTicks = prepCd = armorCd = tntCd = 0;
         stopUse(c);
         stopMoving();
     }
@@ -293,6 +417,15 @@ public class PvpController {
             if (!AimAssistClient.CONTROLLER.swapping() && AutoCpvpClient.CONTROLLER.fight(c, p, pl, crystal(cfg, always))) {
                 moving = true;   // orqaga qadam bosgan bo'lishi mumkin
                 status = "crystal";
+                return;
+            }
+        }
+        if (cfg.tnt && tntCd == 0 && gap > 1.6 && gap < 4.2 && sees && p.isOnGround() && !AimAssistClient.CONTROLLER.swapping()) {
+            tntCd = 15;
+            if (AutoTntClient.CONTROLLER.engage(c, p, t, cfg.maxSelf, cfg.inventory)) {
+                tntCd = 60 + rng.nextInt(40);
+                stopUse(c);
+                status = "TNT";
                 return;
             }
         }
@@ -589,18 +722,23 @@ public class PvpController {
     }
 
     // ------------------------------------------------------------ omon qolish
-    /** Totem (yoki u bo'lmasa qalqon) chap qo'lda bo'lsin. Auto Totem yoqilgan bo'lsa totemni u hal qiladi. */
+    /** Totem umuman bo'lmasa chap qo'lda qalqon bo'lsin. */
+    private void needTotem(ClientPlayerEntity p, PvpConfig cfg) {
+        if (!cfg.totem || p.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING)) return;
+        if (!cfg.inventory && Grip.find(p, s -> s.isOf(Items.TOTEM_OF_UNDYING) ? 1 : 0, false) < 0) return;
+        boolean low = p.getHealth() + p.getAbsorptionAmount() <= cfg.totemHealth;
+        boolean danger = target != null && (AutoCpvpClient.CONTROLLER.busy() || target.getMainHandStack().isOf(Items.END_CRYSTAL)
+                || target.getMainHandStack().isOf(Items.MACE) || target.getMainHandStack().isOf(Items.TNT_MINECART));
+        // totemni har doim Auto Totem oladi: E, sichqoncha, F
+        if (low || danger) AutoTotemClient.CONTROLLER.request();
+    }
+
     private void offhand(MinecraftClient c, ClientPlayerEntity p, PvpConfig cfg) {
         if (swapCd > 0 || c.currentScreen != null || p.isUsingItem()) return;
         ItemStack off = p.getOffHandStack();
         int totem = Grip.find(p, s -> s.isOf(Items.TOTEM_OF_UNDYING) ? 1 : 0, true);
-        boolean low = p.getHealth() + p.getAbsorptionAmount() <= cfg.totemHealth;
-        boolean danger = target != null && (AutoCpvpClient.CONTROLLER.busy() || target.getMainHandStack().isOf(Items.END_CRYSTAL)
-                || target.getMainHandStack().isOf(Items.MACE));
         int from = -1;
-        boolean other = TotemConfig.get().enabled && TotemConfig.get().health == 0;
-        if (cfg.totem && !other && totem >= 0 && !off.isOf(Items.TOTEM_OF_UNDYING) && (low || danger)) from = totem;
-        else if (cfg.shield && totem < 0 && off.isEmpty() && target != null) from = Grip.find(p, s -> s.isOf(Items.SHIELD) ? 1 : 0, cfg.inventory);
+        if (cfg.shield && totem < 0 && off.isEmpty() && target != null) from = Grip.find(p, s -> s.isOf(Items.SHIELD) ? 1 : 0, cfg.inventory);
         if (from < 0 || from >= 9 && !cfg.inventory) return;
         InvHelper.swap(c, p, from < 9 ? 36 + from : from, 40);
         swapCd = 8;
@@ -643,6 +781,14 @@ public class PvpController {
             say(p, Lang.t("§eAuto PvP: chekinib davolanamiz"));
             return true;
         }
+        // olma ham, splash ham yo'q: healing/regeneration eliksirini ichamiz
+        java.util.function.ToIntFunction<ItemStack> drink = s -> s.isOf(Items.POTION)
+                ? hasEffect(s, StatusEffects.INSTANT_HEALTH) ? 2 : hasEffect(s, StatusEffects.REGENERATION) && !p.hasStatusEffect(StatusEffects.REGENERATION) ? 1 : 0 : 0;
+        if (cfg.potions && weak && healCd == 0 && !p.isUsingItem() && !has(p, cfg, s -> apple(s) ? 1 : 0) && has(p, cfg, drink)) {
+            stopUse(c);
+            begin(p, Items.POTION, drink);
+            return true;
+        }
         if (!food || healCd > 0 || p.isUsingItem()) return false;
         boolean quiet = d > 12 || target == null;
         quiet |= d > 7 && hp < 15;   // endigina qochib keldik
@@ -666,12 +812,14 @@ public class PvpController {
         if (slot < 0) return false;
         ItemStack s = p.getInventory().getStack(slot);
         if (!quiet && !apple(s)) return false;
-        begin(p, s.getItem());
+        Item it = s.getItem();
+        begin(p, it, x -> x.isOf(it) ? 1 : 0);
         return true;
     }
 
-    private void begin(ClientPlayerEntity p, Item it) {
+    private void begin(ClientPlayerEntity p, Item it, java.util.function.ToIntFunction<ItemStack> what) {
         consuming = it;
+        consumeWhat = what;
         consumeCount = p.getInventory().count(it);
         started = false;
         set(Phase.CONSUME);
@@ -694,7 +842,7 @@ public class PvpController {
     private void consume(MinecraftClient c, ClientPlayerEntity p, PvpConfig cfg) {
         status = Lang.t("davolanish");
         boolean eaten = p.getInventory().count(consuming) < consumeCount;
-        if (eaten || phaseTicks > 70 || started && !p.isUsingItem() && phaseTicks > 12 || !has(p, cfg, s -> s.isOf(consuming) ? 1 : 0)) {
+        if (eaten || phaseTicks > 70 || started && !p.isUsingItem() && phaseTicks > 12 || !p.isUsingItem() && !has(p, cfg, consumeWhat)) {
             healCd = eaten ? 5 : 20;
             stopUse(c);
             set(Phase.FIGHT);
@@ -705,7 +853,7 @@ public class PvpController {
             approach(c, p, cfg, target, 14);
         }
         if (!p.isUsingItem()) {
-            if (started || !hold(c, p, cfg, s -> s.isOf(consuming) ? 1 : 0, 1)) return;
+            if (started || !hold(c, p, cfg, consumeWhat, 1)) return;
             c.interactionManager.interactItem(p, Hand.MAIN_HAND);
             started = true;
             phaseTicks = 0;
@@ -746,8 +894,7 @@ public class PvpController {
         buffCd = 60;
         if (p.getInventory().getStack(slot).isOf(Items.SPLASH_POTION)) set(Phase.SPLASH);
         else if (d > 12) {
-            // bir xil turdagi eliksirlar ko'p bo'lishi mumkin - aynan shunisi hotbar'da birinchi bo'lsa ichiladi
-            begin(p, Items.POTION);
+            begin(p, Items.POTION, s -> s.isOf(Items.POTION) && useful(p, s) ? 1 : 0);
         } else return false;
         return true;
     }
