@@ -5,7 +5,7 @@ window.SITE = {
   max: 1000,
 
   /* To'lov sahifangiz havolasi. {amount} o'rniga tanlangan summa qo'yiladi.
-     Bo'sh bo'lsa to'lov o'chiq: hamma tekin yuklaydi. */
+     Bo'sh bo'lsa narx oynasi ko'rinmaydi: mod tekin. */
   payUrl: "",
 
   /* Reklama tarmog'i bergan HTML kod. Bo'sh bo'lsa joyi umuman ko'rinmaydi. */

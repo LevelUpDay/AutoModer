@@ -39,10 +39,11 @@ section { margin: 72px 0; }
 .quick button { background: var(--row); border: 2px solid transparent; padding: 8px 0; }
 .quick button:hover { background: var(--line); }
 .quick [aria-pressed=true] { border-color: var(--light); }
-.go { width: 100%; margin-top: 14px; border: 0; background: var(--accent); padding: 13px; font-size: 1.2rem; }
+#price { margin-bottom: 14px; }
+.go { width: 100%; border: 0; background: var(--accent); padding: 13px; font-size: 1.2rem; }
 .go:hover { background: #a357ee; }
 .go:disabled { background: var(--line); cursor: not-allowed; }
-#note { margin: 10px 0 0; min-height: 3em; color: var(--dim); font-size: .95rem; }
+#note { margin: 10px 0 0; color: var(--dim); font-size: .95rem; }
 figure { margin: 0; }
 img { display: block; max-width: 100%; height: auto; }
 figcaption { color: var(--dim); padding-top: 10px; }
