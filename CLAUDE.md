@@ -20,6 +20,7 @@
   Bir nechta inventar bosishi ketma-ket kerak bo'lsa: `InvHelper.open/keepOpen`; hitboxgacha masofa: `Rotations.boxDistance`.
   Hotbar slot faqat `InvHelper.select` bilan; `uz.spearlunger.PacketGate` (Anti-cheat "Odamdek hotbar") slot almashtirish va ishlatishni hech qachon bir tickda yubormaydi — yangi kodda ham narsani oldin tanlab, keyingi tickda ishlatish ma'qul.
   Mixin'lar: `uz.spearlunger.mixin` (`spearlunger.mixins.json`); render mixin'lari `require = 0` (nom mos kelmasa crash bo'lmasin).
+- Sayt: `site/` (oddiy HTML, build yo'q; EN/UZ). Narx, to'lov havolasi, reklama kodi `site/config.js`da. Mod yangilansa `site/files/` dagi jar va modullar ro'yxati ham yangilanadi.
 - Egasi bilan kelishuv: ish tugagach PR ochiladi va CI (`build` workflow) yashil bo'lsa, PR **squash merge** qilinadi —
   egasidan qayta so'rash shart emas.
 - Foydalanuvchiga javoblar o'zbek tilida.
