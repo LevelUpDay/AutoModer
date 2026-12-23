@@ -45,6 +45,17 @@ public class ModuleScreen extends Screen {
         if (bindNow && module.toggleKey() != null) capture.start(module.toggleKey().kb);
     }
 
+    /** Qidiruvdan kelindi: shu sozlamaga aylantiriladi va bir oz yoritib turiladi. */
+    private String shown = null;
+    private boolean scrollToShown = false;
+    private long shownUntil = 0;
+
+    void show(String setting) {
+        shown = setting;
+        scrollToShown = true;
+        shownUntil = System.currentTimeMillis() + 2500;
+    }
+
     private static String notice = null;
     private static long noticeUntil = 0;
 
@@ -83,6 +94,17 @@ public class ModuleScreen extends Screen {
         int bodyH = Math.min(content, maxBody);
         bodyBottom = bodyTop + bodyH;
         maxScroll = Math.max(0, content - bodyH);
+        if (scrollToShown) {
+            scrollToShown = false;
+            int at = 0;
+            for (Setting s : settings) {
+                if (s.name.equals(shown)) {
+                    scroll = at - bodyH / 3.0;
+                    break;
+                }
+                at += rowHeight(s);
+            }
+        }
         scroll = MathHelper.clamp(scroll, 0, maxScroll);
 
         // oyna
@@ -106,6 +128,9 @@ public class ModuleScreen extends Screen {
             if (hover && !(s instanceof Setting.Group)) {
                 hovered = s;
                 ctx.fill(x, y, x + W, y + h, Theme.ROW_HOVER);
+            }
+            if (visible && s.name.equals(shown) && System.currentTimeMillis() < shownUntil) {
+                ctx.fill(x, y, x + W, y + h, Theme.accent(0x55));
             }
             if (visible) drawSetting(ctx, s, x, y, h, accent);
             hits.add(new Hit(s, x, y, W, h));

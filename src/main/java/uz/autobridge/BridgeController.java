@@ -384,6 +384,7 @@ public class BridgeController {
         if (look != null && look.getBlockPos().equals(against) && look.getSide() == face) {
             hit = true;
             if (holding && score(p.getMainHandStack()) > 0 && c.currentScreen == null
+                    && uz.spearlunger.Guard.canPlace(c, p, look)
                     && c.interactionManager.interactBlock(p, Hand.MAIN_HAND, look).isAccepted()) {
                 p.swingHand(Hand.MAIN_HAND);
                 placed++;

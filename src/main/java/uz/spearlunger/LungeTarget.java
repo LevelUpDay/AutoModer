@@ -167,6 +167,7 @@ final class LungeTarget {
     }
 
     private String hit(MinecraftClient c, ClientPlayerEntity p) {
+        if (!Guard.canHit(c, p, target)) return null;
         c.interactionManager.attackEntity(p, target);
         p.swingHand(Hand.MAIN_HAND);
         return "§aX: " + target.getName().getString() + Lang.t(" ga yetib urdi.");

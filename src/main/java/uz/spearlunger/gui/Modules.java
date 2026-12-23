@@ -53,6 +53,7 @@ import uz.quickclick.Bind;
 import uz.quickclick.QuickClickClient;
 import uz.quickclick.QuickClickConfig;
 import uz.spearlunger.Config;
+import uz.spearlunger.Guard;
 import uz.spearlunger.Lang;
 import uz.spearlunger.SpearLungerClient;
 
@@ -205,6 +206,17 @@ public final class Modules {
         saveCurrentIntoProfile();
         c.profiles.put(name, new LinkedHashMap<>());
         switchProfile(name);
+    }
+
+    /** Anti-cheat hisoboti: sabab va nechta, ikki ustunda. */
+    private static void drawReport(net.minecraft.client.gui.DrawContext ctx, int centerX, int top, int height) {
+        var font = MinecraftClient.getInstance().textRenderer;
+        List<String> rows = new ArrayList<>();
+        for (Guard.Reason r : Guard.Reason.values()) rows.add(Lang.t(r.title) + ": §f" + r.count());
+        rows.add(Lang.t("server tortdi") + ": §f" + Guard.setbackCount());
+        for (int i = 0; i < rows.size(); i++) {
+            ctx.drawTextWithShadow(font, rows.get(i), centerX - 114 + i % 2 * 118, top + 3 + i / 2 * 12, Theme.TEXT_OFF);
+        }
     }
 
     private static void openScreen(Screen s) {
@@ -1236,14 +1248,20 @@ public final class Modules {
                             () -> c.arraylistCustomPos = false));
         }));
 
-        l.add(new Module("Anti-cheat", "Kamerani silliq burish va boshqa \"odamga o'xshash\" sozlamalar",
+        l.add(new Module("Anti-cheat", "Modullar odam qila olmaydigan harakat qilmasin: burilish, zarba, blok, hotbar va inventar chegaralari",
                 Module.Category.CLIENT, null, null, () -> {
             Config.AntiCheat ac = Config.get().ac();
             return List.of(
+                    choice("Himoya darajasi", "Hamma sozlamani birdan o'rnatadi. Yengil - tezroq, Qattiq - xavfsizroq, lekin modullar sekinlashadi",
+                            Config.AntiCheat.LEVEL_NAMES, ac::level, v -> ac.setLevel(v == 0 ? ac.level() == 1 ? 3 : 1 : v)),
+                    key("Hammasini to'xtatish", "Bossangiz hamma PvP va Movement modul birdan o'chadi, yana bossangiz qaytadi",
+                            SpearLungerClient.keyStop),
                     group("Burilish"),
                     bool("Silliq burilish", "Kamera bir zumda emas, asta-sekin buriladi", () -> ac.smoothRotation,
                             v -> ac.smoothRotation = v),
-                    num("Max burilish", "Bir tickda eng ko'pi bilan", 5, 180, () -> ac.maxTurnPerTick,
+                    num("Umumiy chegara", "Hech bir modul kamerani bir tickda bundan ko'p burmaydi", 15, 180, () -> ac.turnLimit,
+                            v -> ac.turnLimit = v, v -> v + Lang.t("°/tick")),
+                    num("Max burilish", "Clutch, TNT va Anti-web burilishlari uchun alohida chegara", 5, 180, () -> ac.maxTurnPerTick,
                             v -> ac.maxTurnPerTick = v, v -> v + Lang.t("°/tick")),
                     num("Tasodifiy ±", "Burilish tezligiga tasodifiy qo'shimcha", 0, 30, () -> ac.turnJitter,
                             v -> ac.turnJitter = v, v -> v + "°"),
@@ -1251,27 +1269,56 @@ public final class Modules {
                             v -> ac.aimTolerance = v, v -> v + "°"),
                     bool("GCD fix", "Burilish sichqoncha sezgirligi qadamiga moslanadi", () -> ac.gcdFix,
                             v -> ac.gcdFix = v),
+                    group("Zarba"),
+                    num("Zarba masofasi", "Modullar bundan uzoqdagini urmaydi (vanilla - 3.0 blok)", 25, 60, () -> ac.hitReach,
+                            v -> ac.hitReach = v, v -> (v / 10.0) + Lang.t(" blok")),
+                    bool("Qarab urish", "Faqat pritsel haqiqatan nishonda bo'lsa uradi", () -> ac.hitLook, v -> ac.hitLook = v),
+                    bool("Devor ortidan urmaslik", "Orada blok bo'lsa urmaydi", () -> ac.hitWalls, v -> ac.hitWalls = v),
+                    bool("Qo'l band bo'lsa kutish", "Ovqat yeyayotganda, qalqon ko'targanda yoki inventar ochiqda urmaydi va blok qo'ymaydi",
+                            () -> ac.freeHands, v -> ac.freeHands = v),
+                    num("Zarba oralig'i", "Ikki zarba orasi kamida shuncha", 1, 10, () -> ac.hitGap, v -> ac.hitGap = v,
+                            v -> v + Lang.t(" tick")),
+                    num("Zarba tasodifi", "Oraliqqa tasodifiy qo'shimcha - zarbalar bir maromda ketmasin", 0, 10, () -> ac.hitRandom,
+                            v -> ac.hitRandom = v, v -> "0-" + v + Lang.t(" tick")),
                     num("Tasodifiy kechikish", "Har lunge oldidan 0..N tick", 0, 10, () -> ac.randomDelayMax,
                             v -> ac.randomDelayMax = v, v -> "0-" + v + Lang.t(" tick")),
-                    group("Mace"),
-                    bool("Qarab urish", "Mace faqat nishonga qarab turganda uradi", () -> ac.requireLookAt,
-                            v -> ac.requireLookAt = v),
+                    group("Blok qo'yish"),
+                    bool("Blokka qarab qo'yish", "Blok va rail faqat pritsel aynan o'sha yuzada bo'lsa qo'yiladi", () -> ac.placeLook,
+                            v -> ac.placeLook = v),
+                    num("Qo'yish oralig'i", "Ikki blok orasi kamida shuncha (Fast Place'ga ta'sir qilmaydi)", 0, 10, () -> ac.placeGap,
+                            v -> ac.placeGap = v, v -> v + Lang.t(" tick")),
+                    bool("Kamerani qaytarish", "Tugagach kamerani avvalgi holatiga qaytaradi", () -> ac.restoreView,
+                            v -> ac.restoreView = v),
                     group("Hotbar"),
                     bool("Odamdek hotbar (ban'dan himoya)", "Hamma modullar: avval hotbar'dan tanlaydi, keyingi tickda "
                             + "ishlatadi - slot almashtirish va ishlatish hech qachon bir tickda emas", () -> ac.humanHotbar,
                             v -> ac.humanHotbar = v),
+                    num("Qo'lda turishi", "Narsa tanlangach kamida shuncha tick o'tib ishlatiladi", 1, 6, () -> ac.holdTicks,
+                            v -> ac.holdTicks = v, v -> v + Lang.t(" tick")),
                     group("Inventar"),
                     bool("Inventarni ochib olish", "Inventardan hotbar'ga olishda E ochilib-yopiladi (serverlar uchun)",
                             () -> ac.openInventory, v -> ac.openInventory = v),
                     num("Inventar ochiq turishi", "O'zi ochgan inventar necha tick ko'rinib turadi (0 - darhol yopiladi)",
                             0, 20, () -> ac.invShowTicks, v -> ac.invShowTicks = v, v -> v + Lang.t(" tick")),
+                    bool("Inventar tartibi", "Bosishlar alohida ticklarda; narsa ishlatishdan oldin inventar yopiladi",
+                            () -> ac.invOrder, v -> ac.invOrder = v),
+                    num("Bosish oralig'i", "Inventar va sandiqdagi ikki bosish orasi kamida shuncha", 0, 10, () -> ac.clickGap,
+                            v -> ac.clickGap = v, v -> v + Lang.t(" tick")),
+                    num("Bosish tasodifi", "Oraliqqa tasodifiy qo'shimcha", 0, 6, () -> ac.clickRandom,
+                            v -> ac.clickRandom = v, v -> "0-" + v + Lang.t(" tick")),
                     bool("Joyiga qaytarish", "Olingan narsa ishlatilgach eski joyiga qaytadi, hotbar'dagi narsa o'z joyida",
                             () -> ac.returnItems, v -> ac.returnItems = v),
-                    group("TNT"),
-                    bool("Blokka qarash", "Rail/minecart qo'yishdan oldin o'sha joyga qaraydi", () -> ac.rotateToBlocks,
-                            v -> ac.rotateToBlocks = v),
-                    bool("Kamerani qaytarish", "Tugagach kamerani avvalgi holatiga qaytaradi", () -> ac.restoreView,
-                            v -> ac.restoreView = v));
+                    group("Himoya"),
+                    bool("Xavfli usullarni bloklash", "Cooldown skip va bir tickda bir nechta blok yoqilgan bo'lsa ham ishlamaydi",
+                            () -> ac.blockRisky, v -> ac.blockRisky = v),
+                    bool("Server tortsa to'xtash", "Server sizni ketma-ket orqaga tortsa modullar vaqtincha to'xtaydi",
+                            () -> ac.pauseOnSetback, v -> ac.pauseOnSetback = v),
+                    num("Necha marta tortsa", "10 soniya ichida shuncha marta", 1, 10, () -> ac.setbacks, v -> ac.setbacks = v),
+                    num("To'xtash vaqti", "Shuncha vaqtdan keyin modullar o'zi qaytadi", 3, 120, () -> ac.pauseSeconds,
+                            v -> ac.pauseSeconds = v, v -> v + Lang.t(" sek")),
+                    group("Hisobot"),
+                    Setting.preview("To'xtatilgan harakatlar", "O'yin ochilgandan beri Anti-cheat necha marta to'xtatgani va sababi", 40,
+                            Modules::drawReport));
         }));
 
         l.add(new Module("ClickGUI", "Shu menyu: tugmasi va rangi", Module.Category.CLIENT, null, null, () -> {

@@ -70,7 +70,7 @@ public class LungeController {
 
     /** Tez almashtirish ham, 2 nayza ham o'chiq - eski usul. */
     private static boolean classic() {
-        return !Config.get().fastSwitch && !Config.get().dualSpear;
+        return !Config.get().skip() && !Config.get().dualSpear;
     }
 
     // ------------------------------------------------------------ tick
@@ -256,7 +256,7 @@ public class LungeController {
         int spear = findLungeSpear(player);
         if (spear < 0) return false;
         Config cfg = Config.get();
-        if (cfg.fastSwitch) return fastStep(client, player, spear, jab);
+        if (cfg.skip()) return fastStep(client, player, spear, jab);
         if (player.getInventory().getSelectedSlot() != spear) {
             select(player, spear);
             nextExtraDelay = 0;
@@ -611,7 +611,7 @@ public class LungeController {
 
     /** Nayza necha tickdan keyin jab'ga tayyor bo'ladi. */
     int chargeTicks(ClientPlayerEntity p) {
-        if (Config.get().fastSwitch) return fastCd;
+        if (Config.get().skip()) return fastCd;
         boolean held = p.getMainHandStack().contains(DataComponentTypes.PIERCING_WEAPON);
         return held ? (int) Math.ceil((1 - p.getAttackCooldownProgress(0f)) * p.getAttackCooldownProgressPerTick()) : 24;
     }

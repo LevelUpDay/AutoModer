@@ -114,8 +114,9 @@ public class ChestStealerClient implements ClientModInitializer {
             c.interactionManager.clickSlot(h.syncId, slot.id, 0, SlotActionType.QUICK_MOVE, p);
             if (slot.getStack().getCount() == before) continue;   // inventar to'la
             took = true;
-            if (cfg.delay > 0) {
-                timer = cfg.delay;
+            int delay = Math.max(cfg.delay, uz.spearlunger.Config.get().ac().invOrder ? uz.spearlunger.Config.get().ac().clickGap : 0);
+            if (delay > 0) {
+                timer = delay;
                 return;
             }
         }

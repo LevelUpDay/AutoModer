@@ -43,7 +43,7 @@ public final class SmoothLook {
 
     /** Shu tickda (yaw, pitch) tomonga buriladi. maxTurn - bir tickda eng ko'pi (gradus). */
     public static void towards(ClientPlayerEntity p, float yaw, float pitch, float maxTurn) {
-        maxTurn = Math.min(maxTurn, limit);
+        maxTurn = Math.min(maxTurn, cap());
         pitch = MathHelper.clamp(pitch, -90f, 90f);
         boolean fresh = idle > 1;
         float lastYaw = fresh ? 0 : stepYaw, lastPitch = fresh ? 0 : stepPitch;
@@ -75,9 +75,15 @@ public final class SmoothLook {
     /** Auto PvP yoqilganda hamma modul uchun umumiy chegara (gradus/tick). */
     public static float limit = 180;
 
+    /** Haqiqiy chegara: yuqoridagi va Anti-cheat "Umumiy chegara"sining kichigi. */
+    static float cap() {
+        Config.AntiCheat ac = Config.get().ac();
+        return ac.smoothRotation ? Math.min(limit, ac.turnLimit) : limit;
+    }
+
     /** Shu tick oxirida aynan (yaw, pitch) bo'ladi (maxTurn yetsa) - aniq vaqtda bosish kerak bo'lgan ishlar uchun. */
     public static void exact(ClientPlayerEntity p, float yaw, float pitch, float maxTurn) {
-        maxTurn = Math.min(maxTurn, limit);
+        maxTurn = Math.min(maxTurn, cap());
         float dy = MathHelper.wrapDegrees(yaw - p.getYaw()), dp = MathHelper.clamp(pitch, -90f, 90f) - p.getPitch();
         float len = (float) Math.hypot(dy, dp), k = len > maxTurn ? maxTurn / len : 1;
         goalYaw = yaw;
@@ -112,6 +118,7 @@ public final class SmoothLook {
      * qancha qismi mumkinligi, 0..1.
      */
     public static float allowed(ClientPlayerEntity p, float dy, float dp) {
+        float limit = cap();
         if (limit >= 180) return 1;
         float a = MathHelper.wrapDegrees(p.getYaw() - sentYaw), b = p.getPitch() - sentPitch;
         float max = Math.max(limit, (float) Math.hypot(a, b));

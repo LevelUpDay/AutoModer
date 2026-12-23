@@ -18,6 +18,8 @@
   Blok/paqirni haqiqiy qarash bo'yicha bosish: `uz.spearlunger.UseHelper`.
   Tugma kombinatsiyasi (Shift+1, sichqoncha yon tugmalari): `uz.spearlunger.KeyCombo` (`KeyBindingMixin` orqali; sozlamadagi `Setting.key` o'zi ulaydi), GUI'da tutish `gui.KeyCapture`.
   Bir nechta inventar bosishi ketma-ket kerak bo'lsa: `InvHelper.open/keepOpen`; hitboxgacha masofa: `Rotations.boxDistance`.
+  Anti-cheat nazoratchisi `uz.spearlunger.Guard`: `attackEntity`dan oldin `Guard.canHit(c,p,nishon)`, `interactBlock`dan oldin `Guard.canPlace(c,p,hit)` so'ralsin (false - keyingi tickda yana urinish); u setback'ni ham sanaydi va modullarni vaqtincha to'xtatadi. Yangi `Config.AntiCheat` maydoni darajalar jadvaliga (`LEVELS`) ham yoziladi. Inventar bosishlari `PacketGate`da alohida ticklarga bo'linadi.
+  Qidiruv: `gui.Search` (nom, sozlama va izoh, ikkala tilda) - yangi modul/sozlama o'zi topiladi.
   Hotbar slot faqat `InvHelper.select` bilan; `uz.spearlunger.PacketGate` (Anti-cheat "Odamdek hotbar") slot almashtirish va ishlatishni hech qachon bir tickda yubormaydi — yangi kodda ham narsani oldin tanlab, keyingi tickda ishlatish ma'qul.
   Mixin'lar: `uz.spearlunger.mixin` (`spearlunger.mixins.json`); render mixin'lari `require = 0` (nom mos kelmasa crash bo'lmasin).
 - Sayt: `site/` (oddiy HTML, build yo'q; EN/UZ). Narx, to'lov havolasi, reklama kodi `site/config.js`da. Mod yangilansa `site/files/` dagi jar va modullar ro'yxati ham yangilanadi.

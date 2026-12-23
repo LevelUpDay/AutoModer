@@ -96,7 +96,7 @@ final class ClassicTarget {
 
         if (Rotations.boxDistance(eye, target.getBoundingBox()) <= cfg.maceReach) {
             boolean aimed = Rotations.turn(p, yaw, Rotations.pitchTo(eye, center));
-            if (!aimed || cfg.ac().requireLookAt && !looksAt(p, target, cfg.maceReach + 1)) return null;
+            if (!aimed) return null;
             int m = Grip.find(p, LungeTarget::mace, false);
             if (m < 0) return HAND_OVER;
             InvHelper.select(p, m);
@@ -118,6 +118,7 @@ final class ClassicTarget {
     }
 
     private void hit(MinecraftClient c, ClientPlayerEntity p) {
+        if (!Guard.canHit(c, p, target)) return;   // keyingi tickda yana urinamiz
         c.interactionManager.attackEntity(p, target);
         p.swingHand(Hand.MAIN_HAND);
         set(Phase.FINISH);
@@ -125,10 +126,5 @@ final class ClassicTarget {
 
     private static int wind(ClientPlayerEntity p) {
         return Grip.find(p, LungeTarget::wind, false);
-    }
-
-    private static boolean looksAt(ClientPlayerEntity p, LivingEntity t, double range) {
-        Vec3d eye = p.getEyePos();
-        return t.getBoundingBox().expand(0.1).raycast(eye, eye.add(p.getRotationVec(1f).multiply(range))).isPresent();
     }
 }

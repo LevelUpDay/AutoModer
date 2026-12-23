@@ -77,14 +77,15 @@ public class FastPlaceClient implements ClientModInitializer {
         // vanilla aynan shu tickda ishlatdi (kechikishni 4 ga qo'ydi)
         if (acc.fastplace$getItemUseCooldown() != VANILLA_COOLDOWN) return;
 
-        for (int i = 1; i < Math.max(1, cfg.perTick); i++) {
+        boolean risky = !uz.spearlunger.Config.get().ac().blockRisky;   // Anti-cheat: bir tickda bitta, orasi kamida 2 tick
+        for (int i = 1; i < (risky ? Math.max(1, cfg.perTick) : 1); i++) {
             HitResult hr = p.raycast(p.getBlockInteractionRange(), 1.0f, false);
             if (hr.getType() != HitResult.Type.BLOCK || !fast(p.getStackInHand(hand), cfg)) break;
             ActionResult r = c.interactionManager.interactBlock(p, hand, (BlockHitResult) hr);
             if (!r.isAccepted()) break;
             p.swingHand(hand);
         }
-        acc.fastplace$setItemUseCooldown(Math.max(1, Math.min(VANILLA_COOLDOWN, cfg.delay)));
+        acc.fastplace$setItemUseCooldown(Math.max(risky ? 1 : 2, Math.min(VANILLA_COOLDOWN, cfg.delay)));
     }
 
     /** Blokmi va ro'yxatda o'chirilmaganmi. */

@@ -56,7 +56,7 @@ public final class InvHelper {
         } else if (ours != null && c.currentScreen == ours) {
             closeIn = Math.max(closeIn, Math.max(0, ac.invShowTicks));   // yana narsa olinyapti - ochiq tursin
         }
-        c.interactionManager.clickSlot(p.playerScreenHandler.syncId, slot, button, type, p);
+        PacketGate.click(() -> c.interactionManager.clickSlot(p.playerScreenHandler.syncId, slot, button, type, p));
         if (closeIn == 0) close(c);
     }
 

@@ -35,6 +35,7 @@ import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 import org.lwjgl.glfw.GLFW;
 import uz.spearlunger.Config;
+import uz.spearlunger.Guard;
 import uz.spearlunger.InvHelper;
 import uz.spearlunger.Rotations;
 import uz.spearlunger.gui.Module;
@@ -286,7 +287,7 @@ public class TntController {
             if (useBow) steps.add(new BowShotStep(c, p, bowSlot, rail, Math.max(4, cfg.bowPullTicks)));
         }
 
-        if (ac.restoreView && (ac.rotateToBlocks || useBow)) {
+        if (ac.restoreView && (ac.placeLook || useBow)) {
             steps.add(() -> Rotations.turn(p, origYaw, origPitch));
         }
         steps.add(() -> {
@@ -470,16 +471,20 @@ public class TntController {
 
     /** Blokka (kerak bo'lsa avval unga silliq qarab) item ishlatish qadamlarini qo'shadi. aborting bo'lsa o'tkazib yuboradi. */
     private void addUse(MinecraftClient c, ClientPlayerEntity p, int slot, BlockPos base) {
-        if (Config.get().ac().rotateToBlocks) {
-            Vec3d point = Vec3d.ofCenter(base).add(0, 0.5, 0);
+        if (Config.get().ac().placeLook) {
             steps.add(() -> {
                 if (aborting) return true;
+                Vec3d point = top(c.world, base);
                 Vec3d eye = p.getEyePos();
                 return Rotations.turn(p, Rotations.yawTo(eye, point), Rotations.pitchTo(eye, point));
             });
         }
+        int[] tries = {0};
         steps.add(() -> {
             if (aborting) return true;
+            BlockHitResult hit = new BlockHitResult(top(c.world, base), Direction.UP, base, false);
+            // pritsel hali aynan shu yuzada emas (yoki juda tez) - kutamiz; umuman bo'lmasa bu qadam tashlab ketiladi
+            if (!Guard.canPlace(c, p, hit)) return ++tries[0] >= 20;
             useOnBlock(c, p, slot, base);
             return true;
         });
@@ -510,7 +515,7 @@ public class TntController {
                 return false;
             }
             Entity cart = found.get(0);
-            if (Config.get().ac().rotateToBlocks) {
+            if (Config.get().ac().placeLook) {
                 Vec3d eye = p.getEyePos(), to = cart.getBoundingBox().getCenter();
                 if (!Rotations.turn(p, Rotations.yawTo(eye, to), Rotations.pitchTo(eye, to)) && ++waited <= 60) return false;
             }
@@ -557,13 +562,19 @@ public class TntController {
 
     private void useOnBlock(MinecraftClient c, ClientPlayerEntity p, int slot, BlockPos base) {
         InvHelper.select(p, slot);
-        BlockHitResult r = new BlockHitResult(Vec3d.ofCenter(base).add(0, 0.5, 0), Direction.UP, base, false);
+        BlockHitResult r = new BlockHitResult(top(c.world, base), Direction.UP, base, false);
         internal = true;
         try {
             c.interactionManager.interactBlock(p, Hand.MAIN_HAND, r);
         } finally {
             internal = false;
         }
+    }
+
+    /** Blok ustki yuzasining haqiqiy markazi (rail pastak - uning ustidagi bo'shliqqa emas, o'ziga qaraymiz). */
+    private static Vec3d top(ClientWorld w, BlockPos base) {
+        var shape = w.getBlockState(base).getOutlineShape(w, base);
+        return Vec3d.ofBottomCenter(base).add(0, shape.isEmpty() ? 1 : shape.getMax(Direction.Axis.Y), 0);
     }
 
     private static boolean canPlaceOnTop(ClientWorld w, BlockPos base) {

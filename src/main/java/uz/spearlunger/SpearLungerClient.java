@@ -16,6 +16,8 @@ public class SpearLungerClient implements ClientModInitializer {
     public static KeyBinding keyTarget;    // X - eng yaqin o'yinchiga lunge + mace
     public static KeyBinding keySettings;  // O - ClickGUI menyusi
     public static KeyBinding keyToggle;    // modulni yoqish/o'chirish (tugma berilmagan)
+    /** Anti-cheat: hamma modulni birdan to'xtatish / qaytarish. */
+    public static KeyBinding keyStop;
     public static KeyBinding keyNextProfile;
     public static final KeyBinding[] keyProfiles = new KeyBinding[6];
     public static final LungeController CONTROLLER = new LungeController();
@@ -39,8 +41,11 @@ public class SpearLungerClient implements ClientModInitializer {
                     new KeyBinding("key.spearlunger.profile" + (i + 1), InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
             KeyCombo.own(keyProfiles[i]);
         }
+        keyStop = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.spearlunger.stop", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
         // birinchi bo'lib: oldingi tickda surilgan paketlarni yuboradi (boshqa modullardan oldin)
         ClientTickEvents.START_CLIENT_TICK.register(PacketGate::tick);
+        ClientTickEvents.START_CLIENT_TICK.register(Guard::tick);
         ClientTickEvents.START_CLIENT_TICK.register(SmoothLook::tick);
         ClientTickEvents.START_CLIENT_TICK.register(TargetMotion::tick);
         ClientTickEvents.START_CLIENT_TICK.register(CONTROLLER::tick);
@@ -49,6 +54,7 @@ public class SpearLungerClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(SmoothLook::sent);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(
                 c -> uz.spearlunger.gui.Modules.all());
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(Guard::quit);
         HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS,
                 Identifier.of("spearlunger", "status"), SpearHud::render);
         HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS,

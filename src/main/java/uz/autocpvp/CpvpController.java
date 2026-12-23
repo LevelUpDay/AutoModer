@@ -312,6 +312,7 @@ public class CpvpController {
         if (cfg.waitHurt && target != null && target.hurtTime > Math.round(TargetMotion.ping(c)) + 1) return;
         Vec3d eye = p.getEyePos(), end = eye.add(Vec3d.fromPolar(p.getPitch(), p.getYaw()).multiply(p.getEntityInteractionRange()));
         if (e.getBoundingBox().raycast(eye, end).isEmpty() || !clear(p, e.getBoundingBox().raycast(eye, end).get(), e)) return;
+        if (!uz.spearlunger.Guard.canHit(c, p, e)) return;
         if (!grip.active()) grip.begin(p);
         c.interactionManager.attackEntity(p, e);
         p.swingHand(Hand.MAIN_HAND);
@@ -328,6 +329,7 @@ public class CpvpController {
         BlockHitResult hit = UseHelper.look(c.world, p, RaycastContext.FluidHandling.NONE);
         if (hit == null || !hit.getBlockPos().equals(block) || side != null && hit.getSide() != side
                 || !clear(p, hit.getPos(), null)) return false;
+        if (!uz.spearlunger.Guard.canPlace(c, p, hit)) return false;
         if (!c.interactionManager.interactBlock(p, Hand.MAIN_HAND, hit).isAccepted()) return false;
         p.swingHand(Hand.MAIN_HAND);
         pauseClicks(cfg);
