@@ -6,7 +6,7 @@
   Kamerani silliq (kadrma-kadr) burish: `uz.spearlunger.SmoothLook`; nishon t tickdan keyin qayerda bo'lishi (ping bilan): `uz.spearlunger.TargetMotion`.
   `uz.playerchase` (Player Chase — yoqilsa o'yinchiga yetib boradi: elytra + mace yoki oldindan hisoblangan pearl, keyin o'zi o'chadi).
   `uz.quickclick` (Quick Click — qo'ldagi narsa + o'ng/chap tugma = boshqa narsa; yangi bog'lash faqat `Bind.ALL` jadvaliga qo'shiladi).
-  Narsani odamdek qo'lga olish (hotbar yoki E, kutish, joyiga qaytarish): `uz.spearlunger.Grip`; X nishonga lunge: `uz.spearlunger.LungeTarget`.
+  Narsani odamdek qo'lga olish (hotbar yoki E, kutish, joyiga qaytarish): `uz.spearlunger.Grip`; X nishonga lunge: `uz.spearlunger.LungeTarget` (hozirgi usul) va `ClassicTarget` (eski usul: "Tez almashtirish" ham, "2 nayza bilan" ham o'chiq bo'lsa X shundan boshlanadi, urolmay yerga tushsa LungeTarget davom ettiradi). Wind charge kabi boshqa tomonga qarab ishlatilgach `Rotations.sendLook` bilan qarashni serverga qaytaring, aks holda keyingi lunge kuchi nolga tushadi.
   Til: koddagi matn o'zbekcha (kalit), inglizchasi `assets/automod/translations/en.json`; standart til - English. Yangi matn qo'shilsa
   en.json'ga tarjimasi ham yoziladi; ekran xabari/HUD/qiymat matnlari `Lang.t("...")` bilan (sozlama nomi va izohi o'zi tarjima bo'ladi).
   Kamera qayerga qarashidan qat'i nazar yurish: `uz.spearlunger.Steer`; aniq shu tickda qarab bo'lish: `SmoothLook.exact`. Kamerani o'zi buradigan yangi kod `SmoothLook.allowed`dan o'tsin (bir tickdagi umumiy chegara).

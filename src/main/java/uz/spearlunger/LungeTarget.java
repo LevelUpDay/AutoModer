@@ -81,10 +81,10 @@ final class LungeTarget {
     }
 
     // ------------------------------------------------------------ narsalar
-    private static int wind(ItemStack s) { return s.isOf(Items.WIND_CHARGE) ? 1 : 0; }
+    static int wind(ItemStack s) { return s.isOf(Items.WIND_CHARGE) ? 1 : 0; }
 
     /** Wind Burst > Breach > Density > oddiy mace. */
-    private static int mace(ItemStack s) {
+    static int mace(ItemStack s) {
         if (!s.isOf(Items.MACE)) return 0;
         return Grip.enchant(s, "wind_burst") > 0 ? 4 : Grip.enchant(s, "breach") > 0 ? 3 : Grip.enchant(s, "density") > 0 ? 2 : 1;
     }

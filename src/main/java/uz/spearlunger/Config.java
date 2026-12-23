@@ -61,7 +61,7 @@ public class Config {
     public int minDurability = 10;
     /** Eski sozlama (rMode'ga almashdi), faylni buzmaslik uchun qoldirilgan. */
     public boolean holdToggle = false;
-    /** R: 0 = bosib turish, 1 = bitta bosish - bitta lunge, 2 = bosib yoqish / yana bosib o'chirish. */
+    /** R: 0 = bosib turish, 1 = bitta bosish - bitta lunge, 2 = bosib yoqish / yana bosib o'chirish, 3 = avto. */
     public int rMode = 0;
     public int version = 0;
     /** Bir nechta tugmali bog'lashlar (KeyCombo): tugma id'si -> {qo'shimcha tugmalar..., asosiy tugma}. */
@@ -87,6 +87,10 @@ public class Config {
     public int targetSelect = 0;
     /** X: o'yinchilardan tashqari dushman moblarni ham nishonga olish. */
     public boolean targetMobs = false;
+    /** X (eski usul): uzoqda pitch = 0 qilib qarash (Lunge impulsi faqat gorizontal). */
+    public boolean flattenPitch = true;
+    /** X (eski usul): faqat havoda ishga tushadi (yerda bo'lsa wind charge bilan ko'tariladi). */
+    public boolean targetRequireAir = true;
     /** X: yerda bo'lsangiz wind charge bilan sakrab, keyin lunge qiladi. */
     public boolean windChargeJump = true;
     /** X: nishongacha shu masofada mace bilan uradi (blok). */
