@@ -16,7 +16,7 @@ import net.minecraft.world.explosion.ExplosionImpl;
 import uz.spearlunger.Grip;
 
 /** End crystal portlashi (kuch 6) qancha zarar beradi - vanilla formulasi: masofa, to'siq, qiyinlik, zirh, sehrlar. */
-final class Blast {
+public final class Blast {
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
     private Blast() {}
@@ -25,6 +25,14 @@ final class Blast {
         double dist = Math.sqrt(e.squaredDistanceTo(boom)) / 12.0;
         if (dist > 1.0) return 0;
         return reduce(w, e, raw((1.0 - dist) * ExplosionImpl.calculateReceivedDamage(boom, e)));
+    }
+
+    /** Boshqa kuchdagi portlash (TNT minecart: 4 dan). */
+    public static float damage(ClientWorld w, Vec3d boom, LivingEntity e, float power) {
+        double dist = Math.sqrt(e.squaredDistanceTo(boom)) / (2 * power);
+        if (dist > 1.0) return 0;
+        double k = (1.0 - dist) * ExplosionImpl.calculateReceivedDamage(boom, e);
+        return reduce(w, e, (float) ((k * k + k) / 2.0 * 7.0 * 2 * power + 1.0));
     }
 
     /** block hali qo'yilmagan: qo'yilgach u to'sadigan nurlar ham hisobga olinadi. */

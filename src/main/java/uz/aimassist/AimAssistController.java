@@ -327,6 +327,7 @@ public class AimAssistController {
             return;
         }
         if (!lookingAt(c, p, target, reach)) return;
+        if (piercing == null && !uz.spearlunger.Guard.canHit(c, p, target)) return;
         if (piercing != null) {
             if (p.isBelowMinimumAttackCharge(p.getMainHandStack(), 0)) return;
             c.interactionManager.attackWithPiercingWeapon(piercing);

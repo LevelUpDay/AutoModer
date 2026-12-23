@@ -44,7 +44,6 @@ public class LungeController {
     private Mode mode = Mode.NONE;
     private int sinceReady = 0;
     private int nextExtraDelay = 0;
-    private int lunges = 0;
     private boolean toggled = false;
     private boolean engaged = false;
     private boolean rWasDown = false;
@@ -56,12 +55,23 @@ public class LungeController {
     private String lastWarn = null;
     private final Grip grip = new Grip();
     private final LungeTarget chase = new LungeTarget(this, grip);
+    /** X eski usulda (classic()) ketyapti. */
+    private final ClassicTarget old = new ClassicTarget(this);
+    private boolean oldTarget = false;
+    /** "Avto" rejimi: tugma necha tickdan beri bosilgan va shu bosish faqat o'chirish uchunmi. */
+    private int rTicks = 0;
+    private boolean rIgnore = false;
 
     // avto-ovqat
     private boolean eating = false;
     private boolean eatStarted = false;
     private int eatSlot = -1;
     private int eatTicks = 0;
+
+    /** Tez almashtirish ham, 2 nayza ham o'chiq - eski usul. */
+    private static boolean classic() {
+        return !Config.get().skip() && !Config.get().dualSpear;
+    }
 
     // ------------------------------------------------------------ tick
     public void tick(MinecraftClient client) {
@@ -111,8 +121,13 @@ public class LungeController {
                 stop(client, player, Lang.t("§eX: bekor qilindi."));
                 return;
             }
-            String done = chase.tick(client, player);
-            if (done != null) stop(client, player, done);
+            String done = oldTarget ? old.tick(client, player) : chase.tick(client, player);
+            if (oldTarget && ClassicTarget.HAND_OVER.equals(done)) {
+                oldTarget = false;
+                chase.start(player, old.target());
+            } else if (done != null) {
+                stop(client, player, done);
+            }
             return;
         }
         if (xPressed) {
@@ -143,24 +158,42 @@ public class LungeController {
     }
 
     // ------------------------------------------------------------ R rejimi
-    /** rMode: 0 = bosib turish, 1 = bitta bosish - bitta lunge, 2 = bosib yoqish / yana bosib o'chirish. */
+    /**
+     * rMode: 0 = bosib turish, 1 = bitta bosish - bitta lunge, 2 = bosib yoqish / yana bosib o'chirish,
+     * 3 = avto (eski): qisqa bosish yoqadi/o'chiradi, bosib turilsa qo'yib yuborguncha.
+     */
     private boolean wantHold(MinecraftClient client, ClientPlayerEntity player, int presses) {
         // inventarni o'zimiz ochganda vanilla tugmalarni "qo'yib yuborilgan" deb hisoblaydi
         boolean down = client.currentScreen != null ? rWasDown : SpearLungerClient.keyHold.isPressed();
+        boolean before = rWasDown;
         rWasDown = down && Config.get().enabled;
-        int rMode = Math.floorMod(Config.get().rMode, 3);
+        int rMode = Math.floorMod(Config.get().rMode, 4);
         if (rMode == 1) {
             if (presses > 0) pending = Math.min(3, pending + presses);
         } else if (rMode == 2) {
-            if (presses % 2 == 1) {
-                toggled = !toggled;
-                player.sendMessage(Text.literal(toggled ? Lang.t("§aAuto Lunge: ON §7(yana bossangiz o'chadi)") : "§cAuto Lunge: OFF"), true);
+            if (presses % 2 == 1) toggle(player);
+        } else if (rMode == 3) {
+            if (rWasDown && !before) {
+                rTicks = 0;
+                rIgnore = toggled;
+                if (toggled) toggle(player);
+            } else if (!rWasDown && !before && presses % 2 == 1) {
+                toggle(player);   // bitta tick ichida bosib qo'yib yuborildi
+            } else if (!rWasDown && before && !rIgnore && rTicks <= 6) {
+                toggle(player);
             }
+            if (rWasDown) rTicks++;
         } else {
             toggled = false;
         }
         if (pending == 0 && linger > 0) linger--;
-        return pending > 0 || linger > 0 || (rMode == 0 && rWasDown) || (rMode == 2 && toggled);
+        return pending > 0 || linger > 0 || (rMode == 0 && rWasDown)
+                || (rMode == 3 && rWasDown && !rIgnore) || (rMode >= 2 && toggled);
+    }
+
+    private void toggle(ClientPlayerEntity player) {
+        toggled = !toggled;
+        player.sendMessage(Text.literal(toggled ? Lang.t("§aAuto Lunge: ON §7(yana bossangiz o'chadi)") : "§cAuto Lunge: OFF"), true);
     }
 
     /** Bitta lunge (Quick Click). */
@@ -172,10 +205,11 @@ public class LungeController {
     public void engage(ClientPlayerEntity p, LivingEntity t) {
         if (mode == Mode.TARGET) return;
         toggled = false;
-        pending = linger = lunges = sinceReady = 0;
+        pending = linger = sinceReady = 0;
         lastWarn = null;
         mode = Mode.TARGET;
         engaged = true;
+        oldTarget = false;
         chase.start(p, t);
     }
 
@@ -192,7 +226,7 @@ public class LungeController {
     }
 
     public boolean diving(ClientPlayerEntity p) {
-        return mode == Mode.TARGET && chase.diving(p);
+        return mode == Mode.TARGET && (oldTarget ? old.diving(p) : chase.diving(p));
     }
 
     private void tickHold(MinecraftClient client, ClientPlayerEntity player) {
@@ -222,7 +256,7 @@ public class LungeController {
         int spear = findLungeSpear(player);
         if (spear < 0) return false;
         Config cfg = Config.get();
-        if (cfg.fastSwitch) return fastStep(client, player, spear, jab);
+        if (cfg.skip()) return fastStep(client, player, spear, jab);
         if (player.getInventory().getSelectedSlot() != spear) {
             select(player, spear);
             nextExtraDelay = 0;
@@ -288,7 +322,6 @@ public class LungeController {
         lastWarn = null;
         client.interactionManager.attackWithPiercingWeapon(piercing);
         player.swingHand(Hand.MAIN_HAND);
-        lunges++;
         sinceReady = 0;
         return true;
     }
@@ -385,11 +418,16 @@ public class LungeController {
             say(player, Lang.t("§cLunge enchantli (yaroqli) nayza topilmadi - hotbar'da ham, inventarda ham yo'q."));
             return;
         }
+        oldTarget = classic() && ClassicTarget.ready(player);   // inventardan olish kerak bo'lsa - yangi usul
+        if (oldTarget) {
+            old.start(player, t);
+            grip.begin(player);
+        } else {
+            chase.start(player, t);
+        }
         mode = Mode.TARGET;
         sinceReady = 0;
-        lunges = 0;
         lastWarn = null;
-        chase.start(player, t);
         say(player, Lang.t("§aX: nishon — ") + t.getName().getString());
     }
 
@@ -420,7 +458,6 @@ public class LungeController {
 
         client.interactionManager.attackWithPiercingWeapon(piercing);
         player.swingHand(Hand.MAIN_HAND);
-        lunges++;
         sinceReady = 0;
         return true;
     }
@@ -488,8 +525,10 @@ public class LungeController {
         }
         sb.append(Lang.t(" §7| Ochlik: ")).append(p.getHungerManager().getFoodLevel());
         if (mode == Mode.HOLD) sb.append(eating ? Lang.t(" §7| §6Yeyapti") : " §7| §aR ON");
-        if (mode == Mode.TARGET && chase.target() != null) {
-            sb.append(" §7| §cX: ").append(chase.target().getName().getString()).append(" §7").append(chase.status);
+        LivingEntity t = oldTarget ? old.target() : chase.target();
+        if (mode == Mode.TARGET && t != null) {
+            sb.append(" §7| §cX: ").append(t.getName().getString()).append(" §7")
+                    .append(oldTarget ? String.format("%.1f m", p.distanceTo(t)) : chase.status);
         }
         return sb.toString();
     }
@@ -572,7 +611,7 @@ public class LungeController {
 
     /** Nayza necha tickdan keyin jab'ga tayyor bo'ladi. */
     int chargeTicks(ClientPlayerEntity p) {
-        if (Config.get().fastSwitch) return fastCd;
+        if (Config.get().skip()) return fastCd;
         boolean held = p.getMainHandStack().contains(DataComponentTypes.PIERCING_WEAPON);
         return held ? (int) Math.ceil((1 - p.getAttackCooldownProgress(0f)) * p.getAttackCooldownProgressPerTick()) : 24;
     }

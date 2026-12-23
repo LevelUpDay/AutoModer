@@ -34,7 +34,9 @@ public class PvpConfig {
     public boolean shield = true;
     /** Cobweb va lava: dushman oyog'iga (lava keyin paqirga qaytarib olinadi). */
     public boolean traps = true;
-    /** Suv: yonayotganda o'zini o'chirish. */
+    /** TNT minecart (rail + cart + kamon/arbalet): yaqindagi dushman oyog'iga. */
+    public boolean tnt = true;
+    /** Suv: yonayotganda o'zini o'chirish, cobweb'ni yuvish. */
     public boolean water = true;
     /** Bloklar: davolanishdan oldin devor, jar ustidan ko'prik. */
     public boolean blocks = true;

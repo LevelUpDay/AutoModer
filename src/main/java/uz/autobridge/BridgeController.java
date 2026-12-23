@@ -1,11 +1,13 @@
 package uz.autobridge;
 
 import uz.friends.Friends;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockWithEntity;
 import net.minecraft.block.FallingBlock;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.BlockItem;
@@ -58,6 +60,9 @@ public class BridgeController {
     private String status = null;
 
     private Float hiredYaw = null;
+    /** Tepaga ko'tarilish: ustida turgan blok (null = ko'tarilmayapmiz). */
+    private BlockPos climb = null;
+    private int climbTicks, climbTries, climbCd, steadyUntil, climbAsk;
 
     /** Auto PvP: shu yo'nalishga ko'prik (kamera qayerga qarashidan qat'i nazar). */
     public void engage(float yaw) {
@@ -138,6 +143,8 @@ public class BridgeController {
         nextPause = 6 + RNG.nextInt(6);
         side = 1;
         lookedBack = false;
+        climb = null;
+        climbCd = steadyUntil = climbAsk = 0;
         state = State.RUNNING;
         grip.begin(p);
     }
@@ -259,6 +266,16 @@ public class BridgeController {
             stop(Lang.t("§cyiqildi"));
             return;
         }
+        if (climbCd > 0) climbCd--;
+        // havoda turganda bosilgani ham yo'qolmasin (sakrab qurish uslublari)
+        if (climb == null && jumpHeld(c)) climbAsk = 20;
+        else if (climbAsk > 0) climbAsk--;
+        if (climb == null && cfg.tower && hiredYaw == null && climbCd == 0 && p.isOnGround() && climbAsk > 0
+                && Grip.find(p, BridgeController::score, cfg.fromInventory) >= 0) startClimb(c.world, p, cfg);
+        if (climb != null) {
+            climb(c, p, cfg);
+            return;
+        }
         BlockPos next = cell(front + 1);
         double o = beyond(p.getEntityPos());
         if (p.isOnGround()) {
@@ -289,8 +306,70 @@ public class BridgeController {
             }
         }
         boolean holding = hold(c, p, cfg);
-        if (style == BridgeStyle.JUMP) telly(c, p, cfg, o, holding);
+        if (style == BridgeStyle.JUMP && placed >= steadyUntil) telly(c, p, cfg, o, holding);
         else walk(c, p, cfg, o, holding);
+    }
+
+    // ------------------------------------------------------------ tepaga (Space)
+    private static boolean jumpHeld(MinecraftClient c) {
+        InputUtil.Key k = KeyBindingHelper.getBoundKeyOf(c.options.jumpKey);
+        return k.getCategory() == InputUtil.Type.KEYSYM && k.getCode() > 0 && InputUtil.isKeyPressed(c.getWindow(), k.getCode());
+    }
+
+    private void startClimb(ClientWorld w, ClientPlayerEntity p, BridgeConfig cfg) {
+        BlockPos on = supportBlock(w, p);
+        if (on == null) return;
+        for (int i = 1; i <= 3; i++) {
+            if (!solid(w, on.up(i))) continue;
+            if (cfg.messages) p.sendMessage(Text.literal("§6Auto Bridge: " + Lang.t("§etepada joy yo'q")), true);
+            climbCd = 20;
+            return;
+        }
+        climb = on;
+        climbAsk = 0;
+        climbTicks = climbTries = 0;
+    }
+
+    /** Blok o'rtasiga turadi (shift bilan), pastga qarab sakraydi va eng tepada tagiga blok qo'yadi. */
+    private void climb(MinecraftClient c, ClientPlayerEntity p, BridgeConfig cfg) {
+        ClientWorld w = c.world;
+        status = Lang.t("§atepaga");
+        boolean holding = hold(c, p, cfg);
+        Vec3d mid = climb.toCenterPos();
+        double off = Math.hypot(mid.x - p.getX(), mid.z - p.getZ());
+        Vec3d v = p.getVelocity();
+        SmoothLook.exact(p, p.getYaw(), 90f, 35f);
+        if (p.isOnGround()) {
+            if (solid(w, climb.up()) && p.getY() > climb.getY() + 1.9) {   // yangi blok ustidamiz - ko'prik shu balandlikdan davom etadi
+                start = climb.up();
+                front = stuck = 0;
+                lookedBack = false;
+                steadyUntil = placed + 3;   // bitta blok ustidan yugurib sakrab bo'lmaydi
+                climb = null;
+                Steer.press(c, null, true, false, false);
+                return;
+            }
+            if (++climbTicks > 80 || climbTries > 3) {
+                climb = null;
+                climbCd = 30;
+                if (cfg.messages) p.sendMessage(Text.literal("§6Auto Bridge: " + Lang.t("§ctepaga blok qo'yilmadi")), true);
+                Steer.press(c, null, true, false, false);
+                return;
+            }
+            boolean ready = off < 0.2 && v.horizontalLength() < 0.02 && p.getPitch() > 85 && holding && c.currentScreen == null;
+            if (ready) climbTries++;
+            float to = (float) Math.toDegrees(Math.atan2(-(mid.x - p.getX()), mid.z - p.getZ()));
+            Steer.press(c, off > 0.15 && !ready ? Float.valueOf(to) : null, true, ready, false);
+            return;
+        }
+        Steer.press(c, null, true, false, false);
+        if (p.getY() < climb.getY() + 2 || solid(w, climb.up()) || !holding || score(p.getMainHandStack()) == 0 || c.currentScreen != null) return;
+        BlockHitResult look = UseHelper.look(w, p, RaycastContext.FluidHandling.NONE);
+        if (look == null || !look.getBlockPos().equals(climb) || look.getSide() != Direction.UP || !uz.spearlunger.Guard.canPlace(c, p, look)) return;
+        if (c.interactionManager.interactBlock(p, Hand.MAIN_HAND, look).isAccepted()) {
+            p.swingHand(Hand.MAIN_HAND);
+            placed++;
+        }
     }
 
     private boolean hold(MinecraftClient c, ClientPlayerEntity p, BridgeConfig cfg) {
@@ -384,6 +463,7 @@ public class BridgeController {
         if (look != null && look.getBlockPos().equals(against) && look.getSide() == face) {
             hit = true;
             if (holding && score(p.getMainHandStack()) > 0 && c.currentScreen == null
+                    && uz.spearlunger.Guard.canPlace(c, p, look)
                     && c.interactionManager.interactBlock(p, Hand.MAIN_HAND, look).isAccepted()) {
                 p.swingHand(Hand.MAIN_HAND);
                 placed++;

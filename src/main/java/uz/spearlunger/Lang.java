@@ -33,6 +33,11 @@ public final class Lang {
         return uz == null || Config.get().language == 1 ? uz : EN.getOrDefault(uz, uz);
     }
 
+    /** Hozirgi tildan qat'i nazar inglizchasi (qidiruv ikkala tilda ishlaydi). */
+    public static String en(String uz) {
+        return EN.getOrDefault(uz, uz);
+    }
+
     public static String[] t(String[] uz) {
         String[] out = new String[uz.length];
         for (int i = 0; i < uz.length; i++) out[i] = t(uz[i]);

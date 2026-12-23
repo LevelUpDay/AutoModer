@@ -4,9 +4,16 @@ import uz.spearlunger.Lang;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import org.lwjgl.glfw.GLFW;
 import uz.spearlunger.Config;
+import uz.spearlunger.SpearLungerClient;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,16 +21,23 @@ import java.util.List;
 /**
  * Menyu (O): chapda bo'limlar (PvP, Movement, Render), o'ngda tanlangan bo'lim modullari uzun qatorlarda.
  * Qator ustida chap tugma - yoqish/o'chirish, o'ng tugma (yoki "›") - sozlamalar, o'rta tugma - tugma berish.
- * Har ochilganda PvP'dan boshlanadi.
+ * Har ochilganda PvP'dan boshlanadi. Yozishni boshlasangiz (yoki Ctrl+F) hamma bo'limdan qidiradi (Search).
  */
 public class ClickGuiScreen extends Screen {
     private static final Module.Category[] TABS = {Module.Category.PVP, Module.Category.MOVEMENT, Module.Category.RENDER};
-    private static final int SIDE_W = 92, HEADER_H = 24, TAB_H = 24, ROW_H = 26, GAP = 2, GROUP_H = 16, GEAR_W = 18;
+    private static final int SIDE_W = 92, HEADER_H = 24, TAB_H = 24, ROW_H = 26, GAP = 2, GROUP_H = 16, GEAR_W = 18, SEARCH_W = 126;
 
     /** Ro'yxat qatori: modul yoki (module == null) guruh sarlavhasi. */
-    private record Row(Module module, String group, int y, int h) {}
+    private record Row(Module module, String group, int y, int h, List<Setting> found) {
+        Row(Module module, String group, int y, int h) { this(module, group, y, h, List.of()); }
+    }
 
     private final Screen parent;
+    private TextFieldWidget search;
+    private String query = "";
+    private List<Search.Result> results = List.of();
+    /** Menyuni ochgan tugma hali bosib turilibdi - uning harfi qidiruvga yozilmasin. */
+    private boolean openKeyHeld = true;
     private Module.Category tab = Module.Category.PVP;
     private double scroll = 0;
     private int maxScroll = 0;
@@ -33,6 +47,77 @@ public class ClickGuiScreen extends Screen {
     public ClickGuiScreen(Screen parent) {
         super(Text.literal("ClickGUI"));
         this.parent = parent;
+    }
+
+    // ------------------------------------------------------------ qidiruv
+    @Override
+    protected void init() {
+        search = new TextFieldWidget(textRenderer, searchX() + 5, top() + 9, SEARCH_W - 20, 10, Text.literal(Lang.t("Qidirish")));
+        search.setDrawsBackground(false);
+        search.setMaxLength(40);
+        search.setText(query);
+        search.setChangedListener(this::searchFor);
+        addSelectableChild(search);
+        setInitialFocus(search);
+        if (searching()) results = Search.find(query);   // sozlamalardan qaytdik
+    }
+
+    private void searchFor(String q) {
+        query = q;
+        results = searching() ? Search.find(q) : List.of();
+        scroll = 0;
+    }
+
+    private boolean searching() { return !query.isBlank(); }
+
+    private int searchX() { return listX() + listW() - SEARCH_W; }
+
+    @Override
+    public boolean charTyped(CharInput input) {
+        if (openKeyHeld) {
+            InputUtil.Key k = KeyBindingHelper.getBoundKeyOf(SpearLungerClient.keySettings);
+            openKeyHeld = k.getCategory() == InputUtil.Type.KEYSYM && k.getCode() > 0 && InputUtil.isKeyPressed(client.getWindow(), k.getCode());
+            if (openKeyHeld) return true;
+        }
+        setFocused(search);
+        return search.charTyped(input);
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        int key = input.key();
+        if (key == GLFW.GLFW_KEY_ESCAPE && searching()) {   // avval qidiruv tozalanadi, yana bosilsa menyu yopiladi
+            search.setText("");
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_F && (input.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) {
+            setFocused(search);
+            search.setSelectionStart(0);
+            search.setSelectionEnd(query.length());
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_ENTER && !results.isEmpty()) {
+            open(results.get(0).module(), results.get(0).settings(), false);
+            return true;
+        }
+        return super.keyPressed(input);
+    }
+
+    /** Sozlamalarni ochadi; qidirib topilgan sozlama bo'lsa o'sha joyga aylantirib ko'rsatadi. */
+    private void open(Module m, List<Setting> found, boolean bindNow) {
+        ModuleScreen s = new ModuleScreen(m, this, bindNow);
+        if (!found.isEmpty()) s.show(found.get(0).name);
+        client.setScreen(s);
+    }
+
+    private void drawSearch(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        int x = searchX(), y = top() + 5;
+        ctx.fill(x, y, x + SEARCH_W, y + 15, Theme.WIDGET_BG);
+        ctx.fill(x, y + 14, x + SEARCH_W, y + 15, searching() ? Theme.accent() : 0x40FFFFFF);
+        if (query.isEmpty()) ctx.drawTextWithShadow(textRenderer, Lang.t("Qidirish..."), x + 7, y + 4, Theme.TEXT_DIM);
+        else ctx.drawCenteredTextWithShadow(textRenderer, "×", x + SEARCH_W - 8, y + 3,
+                inside(mouseX, mouseY, x + SEARCH_W - 15, y, 15, 15) ? Theme.TEXT : Theme.TEXT_OFF);
+        search.render(ctx, mouseX, mouseY, delta);
     }
 
     // ------------------------------------------------------------ joylashuv
@@ -64,6 +149,13 @@ public class ClickGuiScreen extends Screen {
     private List<Row> rows() {
         List<Row> rows = new ArrayList<>();
         int y = 0;
+        if (searching()) {
+            for (Search.Result r : results) {
+                rows.add(new Row(r.module(), null, y, ROW_H, r.settings()));
+                y += ROW_H + GAP;
+            }
+            return rows;
+        }
         for (Module m : modules(tab)) {
             rows.add(new Row(m, null, y, ROW_H));
             y += ROW_H + GAP;
@@ -79,10 +171,10 @@ public class ClickGuiScreen extends Screen {
         return rows;
     }
 
-    private Module rowAt(double mx, double my) {
+    private Row rowAt(double mx, double my) {
         if (my < listTop() || my >= listBottom()) return null;
         for (Row r : rows()) {
-            if (r.module != null && inside(mx, my, listX(), listTop() + r.y - (int) scroll, listW(), r.h)) return r.module;
+            if (r.module != null && inside(mx, my, listX(), listTop() + r.y - (int) scroll, listW(), r.h)) return r;
         }
         return null;
     }
@@ -131,17 +223,23 @@ public class ClickGuiScreen extends Screen {
             all++;
             if (m.isEnabled()) on++;
         }
-        ctx.drawTextWithShadow(textRenderer, tab.title, listX(), y + 9, Theme.TEXT);
-        String count = on + "/" + all + Lang.t(" yoqilgan");
-        ctx.drawTextWithShadow(textRenderer, count, listX() + listW() - textRenderer.getWidth(count), y + 9, Theme.TEXT_DIM);
+        String title = searching() ? Lang.t("Topildi") : tab.title;
+        String count = searching() ? String.valueOf(results.size()) : on + "/" + all + Lang.t(" yoqilgan");
+        ctx.drawTextWithShadow(textRenderer, title, listX(), y + 9, Theme.TEXT);
+        ctx.drawTextWithShadow(textRenderer, count, listX() + textRenderer.getWidth(title) + 8, y + 9, Theme.TEXT_DIM);
+        drawSearch(ctx, mouseX, mouseY, delta);
         ctx.fill(listX(), y + HEADER_H, listX() + listW(), y + HEADER_H + 1, 0x30FFFFFF);
 
         List<Row> rows = rows();
-        Row last = rows.get(rows.size() - 1);
+        int content = rows.isEmpty() ? 0 : rows.get(rows.size() - 1).y + rows.get(rows.size() - 1).h;
         int view = listBottom() - listTop();
-        maxScroll = Math.max(0, last.y + last.h - view);
+        maxScroll = Math.max(0, content - view);
         scroll = MathHelper.clamp(scroll, 0, maxScroll);
-        Module hovered = rowAt(mouseX, mouseY);
+        Row hoveredRow = rowAt(mouseX, mouseY);
+        Module hovered = hoveredRow == null ? null : hoveredRow.module;
+        if (rows.isEmpty()) {
+            ctx.drawCenteredTextWithShadow(textRenderer, Lang.t("Hech narsa topilmadi"), listX() + listW() / 2, listTop() + 30, Theme.TEXT_DIM);
+        }
         ctx.enableScissor(listX(), listTop(), listX() + listW(), listBottom());
         for (Row r : rows) {
             int ry = listTop() + r.y - (int) scroll;
@@ -151,7 +249,7 @@ public class ClickGuiScreen extends Screen {
                 ctx.fill(listX() + 8 + textRenderer.getWidth(r.group.toUpperCase()), ry + 9, listX() + listW(), ry + 10,
                         Theme.accent(0x60));
             } else {
-                drawModule(ctx, r.module, ry, r.module == hovered, mouseX);
+                drawModule(ctx, r.module, r.found, ry, r.module == hovered, mouseX);
             }
         }
         ctx.disableScissor();
@@ -175,7 +273,7 @@ public class ClickGuiScreen extends Screen {
 
     private void drawTab(DrawContext ctx, int i, int mouseX, int mouseY, int accent) {
         int x = left() + 6, y = tabY(i), w = SIDE_W - 12;
-        boolean active = TABS[i] == tab, hover = inside(mouseX, mouseY, x, y, w, TAB_H);
+        boolean active = TABS[i] == tab && !searching(), hover = inside(mouseX, mouseY, x, y, w, TAB_H);
         if (active) {
             ctx.fill(x, y, x + w, y + TAB_H, Theme.accent(0x55));
             ctx.fill(x, y, x + 2, y + TAB_H, accent);
@@ -188,7 +286,7 @@ public class ClickGuiScreen extends Screen {
         ctx.drawTextWithShadow(textRenderer, count, x + w - 5 - textRenderer.getWidth(count), y + 8, Theme.TEXT_DIM);
     }
 
-    private void drawModule(DrawContext ctx, Module m, int y, boolean hover, int mouseX) {
+    private void drawModule(DrawContext ctx, Module m, List<Setting> found, int y, boolean hover, int mouseX) {
         int x = listX(), w = listW();
         boolean on = m.isEnabled();
         ctx.fill(x, y, x + w, y + ROW_H, on ? Theme.accent(0x33) : 0xFF1C1C22);
@@ -217,8 +315,12 @@ public class ClickGuiScreen extends Screen {
         ctx.drawTextWithShadow(textRenderer, Lang.t(m.name), x + 9, y + 4, on || !m.toggleable() ? Theme.TEXT : Theme.TEXT_OFF);
         int room = right - x - 13;
         String desc = Lang.t(m.desc);
+        if (!found.isEmpty()) {   // qidiruv: qaysi sozlamalar mos keldi
+            desc = String.join(", ", found.stream().map(s -> Lang.t(s.name)).distinct().toList());
+            desc = "› " + desc;
+        }
         if (textRenderer.getWidth(desc) > room) desc = textRenderer.trimToWidth(desc, room - 6).stripTrailing() + "...";
-        ctx.drawTextWithShadow(textRenderer, desc, x + 9, y + 15, Theme.TEXT_DIM);
+        ctx.drawTextWithShadow(textRenderer, desc, x + 9, y + 15, found.isEmpty() ? Theme.TEXT_DIM : Theme.accent());
     }
 
     // ------------------------------------------------------------ profil (chap panel tagida)
@@ -250,6 +352,7 @@ public class ClickGuiScreen extends Screen {
         for (int i = 0; i < TABS.length; i++) {
             if (!inside(mx, my, left() + 6, tabY(i), SIDE_W - 12, TAB_H)) continue;
             tab = TABS[i];
+            search.setText("");
             scroll = 0;
             return true;
         }
@@ -262,12 +365,18 @@ public class ClickGuiScreen extends Screen {
             Modules.cycleProfile(button == 1 ? -1 : 1);
             return true;
         }
-        Module m = rowAt(mx, my);
-        if (m != null) {
+        if (inside(mx, my, searchX(), top() + 5, SEARCH_W, 15)) {
+            if (button == 1 || mx >= searchX() + SEARCH_W - 15) search.setText("");
+            setFocused(search);
+            return super.mouseClicked(click, doubled) || true;
+        }
+        Row row = rowAt(mx, my);
+        if (row != null) {
+            Module m = row.module;
             boolean gear = mx >= listX() + listW() - GEAR_W;
             if (button == 0 && !gear && m.toggleable()) m.toggle();
-            else if (button == 0 || button == 1) client.setScreen(new ModuleScreen(m, this));
-            else if (button == 2 && m.toggleKey() != null) client.setScreen(new ModuleScreen(m, this, true));
+            else if (button == 0 || button == 1) open(m, row.found, false);
+            else if (button == 2 && m.toggleKey() != null) open(m, List.of(), true);
             return true;
         }
         if (button == 0 && Config.get().arraylist && !inside(mx, my, left(), top(), winW(), winH())) {

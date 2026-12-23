@@ -23,6 +23,7 @@
     "ParticleManagerMixin",
     "PacketGateMixin",
     "SelectedSlotSyncMixin",
+    "SetbackMixin",
     "VaultSharedDataAccessor",
     "WorldRendererMixin",
     "LivingEntityRendererMixin",

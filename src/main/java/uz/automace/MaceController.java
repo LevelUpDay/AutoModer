@@ -106,6 +106,7 @@ public class MaceController {
         if (heldTicks < HOLD_TICKS || cooldown > 0 || p.isUsingItem() || !lookingAt(p, t, reach)
                 || p.getEyePos().distanceTo(closest(t, p.getEyePos())) > reach
                 || p.isGliding() || cfg.timing == 0 && p.getVelocity().horizontalLength() < 0.3 && !lastChance(c.world, p, t, reach)) return;
+        if (!uz.spearlunger.Guard.canHit(c, p, t)) return;
         c.interactionManager.attackEntity(p, t);
         p.swingHand(Hand.MAIN_HAND);
         last = String.format(Lang.t("%s %.1f blok"), t.getName().getString(), p.fallDistance);
@@ -232,6 +233,7 @@ public class MaceController {
         if (heldTicks < HOLD_TICKS || f.reachIn > 0 || p.isUsingItem()) return;
         if (w == Weapon.MACE && cfg.timing == 0 && !lastChance(c.world, p, target, reach)) return;
         if (!lookingAt(p, target, reach)) return;
+        if (!uz.spearlunger.Guard.canHit(c, p, target)) return;
         c.interactionManager.attackEntity(p, target);
         p.swingHand(Hand.MAIN_HAND);
         hitDone = true;

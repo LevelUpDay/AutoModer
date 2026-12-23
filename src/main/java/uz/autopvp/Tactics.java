@@ -166,6 +166,7 @@ final class Tactics {
         boolean ready = grip.hold(c, p, BridgeController::score, 1);
         BlockHitResult hit = UseHelper.look(c.world, p, RaycastContext.FluidHandling.NONE);
         if (!ready || hit == null || !hit.getBlockPos().offset(hit.getSide()).equals(b) || covered(p, hit.getPos())) return;
+        if (!uz.spearlunger.Guard.canPlace(c, p, hit)) return;
         if (c.interactionManager.interactBlock(p, Hand.MAIN_HAND, hit).isAccepted()) {
             p.swingHand(Hand.MAIN_HAND);
             walls++;

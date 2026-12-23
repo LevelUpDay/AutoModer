@@ -17,6 +17,8 @@ public class BridgeConfig {
     public boolean fromInventory = true;
     /** Yo'nalish diagonalga (NE/NW/SE/SW) yaqin bo'lsa ikki tomon orasida almashlab (zigzag) quradi. */
     public boolean diagonal = true;
+    /** Qurayotganda Space bosilsa bir blok tepaga ko'tariladi (bosib turilsa - to'xtovsiz). */
+    public boolean tower = true;
     /** Oldinda suv/lava bo'lsa ustidan o'tib ko'prik qurmay, to'xtaydi. */
     public boolean stopAtLiquid = false;
     /** Shuncha blok qo'yilgach o'zi to'xtaydi (0 = chegarasiz). */

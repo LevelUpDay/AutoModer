@@ -81,7 +81,24 @@ public class CobwebController {
     private UUID firstTarget = null;
     private long firstAt = 0;
 
-    public boolean busy() { return phase != Phase.IDLE; }
+    public boolean busy() { return phase != Phase.IDLE || rescueTicks > 0 && antiWeb.busy(); }
+
+    private int rescueTicks = 0;
+    private final CobwebConfig rescueCfg = new CobwebConfig();
+
+    /** Auto PvP: o'zimiz ipda qoldik - suv (bo'lmasa pearl) bilan chiqamiz, modul o'chiq bo'lsa ham. */
+    public void rescue(int turnSpeed, boolean pearl) {
+        if (rescueTicks == 0) antiWeb.fresh();
+        rescueTicks = 3;
+        rescueCfg.antiWeb = true;
+        rescueCfg.antiWebPearl = pearl;
+        rescueCfg.selectDelay = 1;
+        rescueCfg.returnDelay = 1;
+        rescueCfg.turnSpeed = turnSpeed;
+    }
+
+    /** O'yinchini ushlab turgan cobweb yoki null. */
+    public static BlockPos webOn(ClientWorld w, ClientPlayerEntity p) { return AntiWeb.touchingWeb(w, p); }
 
     private final CobwebConfig hiredCfg = new CobwebConfig();
     private UUID hired = null;
@@ -127,12 +144,19 @@ public class CobwebController {
             p.sendMessage(Text.literal(cfg.enabled ? "§aAuto Cobweb: ON" : "§cAuto Cobweb: OFF"), true);
         }
         trackVelocities(c.world, p);
+        antiWeb.cool();
         if (hired != null) {
             if (--hiredTicks <= 0 && phase == Phase.IDLE && firstWeb == null) hired = null;
             else cfg = hiredCfg;
         }
 
         if (InvHelper.screenOpen(c) || p.isSpectator()) return;
+        if (rescueTicks > 0) {
+            if (phase != Phase.IDLE) finish(c, p);
+            if (antiWeb.tick(c, p, rescueCfg)) rescueTicks = 3;
+            else rescueTicks--;
+            return;
+        }
         if (!cfg.enabled) {
             firstWeb = null;
             finish(c, p);

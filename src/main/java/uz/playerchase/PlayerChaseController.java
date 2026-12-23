@@ -409,6 +409,7 @@ public class PlayerChaseController {
     }
 
     private void hit(MinecraftClient c, ClientPlayerEntity p) {
+        if (!uz.spearlunger.Guard.canHit(c, p, target)) return;
         c.interactionManager.attackEntity(p, target);
         p.swingHand(Hand.MAIN_HAND);
         struck = true;
