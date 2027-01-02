@@ -2,7 +2,7 @@
 
 **AutoModer is a free client-side Fabric mod for Minecraft Java Edition with 39 modules in one menu: Auto PvP, Aim Assist, Auto Totem, Crystal Assist, MLG Clutch, Speed Bridge, Minimap, Inventory Sorter, X-Ray, Block ESP, FPS Boost and more.** Press `O` in the game, switch on only what you want and give each module its own key and limits.
 
-**[Website and download](https://levelupday.github.io/AutoModer/)** · [O'zbekcha](#ozbekcha) · [P2P Friends, our other mod](p2p/README.md)
+**[Website and download](https://levelupday.github.io/AutoModer/)** · [O'zbekcha](#ozbekcha) · Our other mods: [P2P Friends](p2p/README.md), [Orbit Camera](orbit/README.md)
 
 ![AutoModer menu with modules grouped into combat, movement, inventory, screen and system](img/menu.webp)
 
