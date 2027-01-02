@@ -1,6 +1,6 @@
 # AutoModer: free Minecraft PvP and utility mod for Fabric
 
-**AutoModer is a free client-side Fabric mod for Minecraft Java Edition with 38 modules in one menu: Auto PvP, Aim Assist, Auto Totem, Crystal Assist, MLG Clutch, Speed Bridge, Minimap, Inventory Sorter, X-Ray, Block ESP, FPS Boost and more.** Press `O` in the game, switch on only what you want and give each module its own key and limits.
+**AutoModer is a free client-side Fabric mod for Minecraft Java Edition with 39 modules in one menu: Auto PvP, Aim Assist, Auto Totem, Crystal Assist, MLG Clutch, Speed Bridge, Minimap, Inventory Sorter, X-Ray, Block ESP, FPS Boost and more.** Press `O` in the game, switch on only what you want and give each module its own key and limits.
 
 **[Website and download](https://levelupday.github.io/AutoModer/)** · [O'zbekcha](#ozbekcha) · [P2P Friends, our other mod](p2p/README.md)
 
@@ -89,6 +89,7 @@
 | X-Ray | Hides stone and dirt so that ores and chests stay visible, no resource pack needed |
 | Pearl Tracker | Shows where your pearls and enemy pearls will land |
 | Zoom | Zooms while the key is held |
+| Freecam | F4 detaches the camera from your body: fly through walls and look around while you stay in place, adjustable speed |
 | NoRender and Fullbright | Removes fire, fog, darkness, rain and particles, and makes caves bright |
 
 ### System
@@ -124,7 +125,7 @@ No. The jar files are free to download and use, and the source code is private.
 
 ## O'zbekcha
 
-**AutoModer** - Minecraft Java uchun bepul Fabric modi: bitta menyuda 38 ta modul. Auto PvP, Aim Assist, Auto Totem, Crystal Assist, MLG Clutch, Speed Bridge, minimap, inventar terish, X-Ray, Block ESP, FPS oshirish va boshqalar. Menyu ingliz va o'zbek tilida.
+**AutoModer** - Minecraft Java uchun bepul Fabric modi: bitta menyuda 39 ta modul. Auto PvP, Aim Assist, Auto Totem, Crystal Assist, MLG Clutch, Speed Bridge, minimap, inventar terish, X-Ray, Block ESP, FPS oshirish va boshqalar. Menyu ingliz va o'zbek tilida.
 
 - **Versiyalar:** 26.3, 26.2, 26.1.2, 1.21.11, 1.21.1 (Fabric Loader + Fabric API).
 - **O'rnatish:** [saytdan](https://levelupday.github.io/AutoModer/) versiyangizga mos jar'ni yuklang, Fabric API bilan birga `mods` papkasiga qo'ying, o'yinda `O` tugmasini bosing.
