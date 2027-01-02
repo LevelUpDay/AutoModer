@@ -34,14 +34,6 @@ section { margin: 72px 0; }
 .amt input { width: 100%; min-width: 0; border: 0; border-bottom: 2px solid var(--line); background: none; padding: 0 0 0 4px; }
 .amt input:focus { outline: none; border-color: var(--light); }
 .amt [aria-invalid=true] { border-color: #ff6b6b; }
-#slide { appearance: none; width: 100%; height: 28px; margin: 12px 0 6px; background: linear-gradient(var(--accent), var(--accent)) left / var(--p, 5%) 6px no-repeat, linear-gradient(var(--line), var(--line)) center / 100% 6px no-repeat; cursor: pointer; }
-#slide::-webkit-slider-thumb { appearance: none; width: 12px; height: 24px; background: #fff; }
-#slide::-moz-range-thumb { width: 12px; height: 24px; border: 0; border-radius: 0; background: #fff; }
-.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.quick button { background: var(--row); border: 2px solid transparent; padding: 8px 0; }
-.quick button:hover { background: var(--line); }
-.quick [aria-pressed=true] { border-color: var(--light); }
-#price { margin-bottom: 14px; }
 .go { width: 100%; border: 0; background: var(--accent); padding: 13px; font-size: 1.2rem; }
 .go:hover { background: #a357ee; }
 .go:disabled { background: var(--line); cursor: not-allowed; }

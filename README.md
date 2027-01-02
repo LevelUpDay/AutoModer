@@ -11,7 +11,7 @@
 | Minecraft | Java Edition 26.3, 26.2, 26.1.2, 1.21.11, 1.21.1 |
 | Mod loader | Fabric Loader + Fabric API |
 | Side | Client only, nothing to install on the server |
-| Price | Free (pay what you want, $0 is fine) |
+| Price | Free |
 | Menu languages | English, Uzbek |
 | Author | LevelUpDay |
 
@@ -106,7 +106,7 @@
 ## Questions
 
 **Is AutoModer free?**
-Yes. The download page lets you pay what you want, and $0 works.
+Yes, every module and every version is free.
 
 **Which Minecraft versions does it support?**
 Java Edition 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3, on Fabric. There is no Forge, NeoForge or Bedrock version.
